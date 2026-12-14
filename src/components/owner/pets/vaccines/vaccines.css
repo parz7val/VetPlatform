@@ -1,0 +1,214 @@
+.pet-vaccines-tracker {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tracker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.tracker-title {
+  font-family: var(--vp-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--vp-ink);
+  margin: 0;
+}
+
+.tracker-help {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--vp-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tracker-help-icon {
+  color: var(--vp-hint);
+}
+
+.tracker-tabs {
+  display: flex;
+  background: var(--vp-surface);
+  border-radius: var(--vp-r-sm);
+  padding: 3px;
+  margin-bottom: 16px;
+}
+
+.tracker-tab-btn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 8px 12px;
+  border-radius: var(--vp-r-xs);
+  font-family: var(--vp-font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vp-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background var(--vp-t-fast), color var(--vp-t-fast);
+}
+
+.tracker-tab-btn.active {
+  background: var(--vp-white);
+  color: var(--vp-info-fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.tracker-table-container {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 8px;
+}
+
+.tracker-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tracker-table th {
+  color: var(--vp-muted);
+  font-family: var(--vp-font-body);
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 6px;
+  border-bottom: var(--vp-border-width) solid var(--vp-border);
+}
+
+.tracker-row {
+  border-bottom: var(--vp-border-width) solid var(--vp-border);
+}
+
+.tracker-row:last-child {
+  border-bottom: none;
+}
+
+.tracker-row td {
+  padding: 12px 6px;
+  vertical-align: middle;
+}
+
+.row-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vaccine-name-text {
+  font-weight: 700;
+  color: var(--vp-ink);
+}
+
+.vaccine-lot-text {
+  font-size: 11px;
+  color: var(--vp-muted);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--vp-r-pill);
+}
+
+.status-active {
+  background: var(--vp-success);
+  color: var(--vp-success-fg);
+}
+
+.status-applied {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.status-overdue {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.status-upcoming {
+  background: var(--vp-warning);
+  color: var(--vp-warning-fg);
+}
+
+.status-pending {
+  background: var(--vp-surface);
+  color: var(--vp-muted);
+}
+
+.next-dose-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.next-dose-date {
+  font-weight: 600;
+  color: var(--vp-ink);
+}
+
+.next-dose-relative {
+  font-size: 11px;
+  color: var(--vp-muted);
+}
+
+.next-dose-relative.text-warning {
+  color: var(--vp-warning-fg);
+  font-weight: 500;
+}
+
+.next-dose-relative.text-overdue {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.next-dose-date.text-overdue {
+  color: #dc2626;
+}
+
+.next-dose-muted {
+  color: var(--vp-hint);
+  font-style: italic;
+  font-size: 12px;
+}
+
+.tracker-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--vp-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  padding-top: 8px;
+  border-top: var(--vp-border-width) solid var(--vp-border);
+}
+
+.footer-icon {
+  color: var(--vp-hint);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.footer-text {
+  font-weight: 400;
+}
+
+.tracker-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--vp-muted);
+}

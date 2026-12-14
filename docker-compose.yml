@@ -1,0 +1,198 @@
+# Jitsi local descontinuado en favor de WebRTC nativo (WebRTCRoom + Coturn)
+# include:
+#   - path: services/jitsi-local/docker-compose.yml
+
+x-logging: &default-logging
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "3"
+
+# Variables de entorno comunes a todos los servicios Next.js.
+# Los valores se inyectan desde el entorno del host (sistema de secretos externo),
+# nunca se hardcodean aquí.
+x-nextjs-env: &nextjs-env
+  - PORT=3000
+  - HOSTNAME=0.0.0.0
+  - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-https://your-project.supabase.co}
+  - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+  - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+  - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:8080}
+  - REDIS_URL=${DOCKER_REDIS_URL:-redis://vetplatform-redis:6379}
+  - UPSTASH_REDIS_REST_URL=${UPSTASH_REDIS_REST_URL}
+  - UPSTASH_REDIS_REST_TOKEN=${UPSTASH_REDIS_REST_TOKEN}
+  - RESEND_API_KEY=${RESEND_API_KEY}
+  - EMAIL_FROM=${EMAIL_FROM}
+  - SUPPORT_EMAIL=${SUPPORT_EMAIL}
+  - JITSI_APP_ID=${JITSI_APP_ID}
+  - JITSI_APP_SECRET=${JITSI_APP_SECRET}
+  - JITSI_KEY_ID=${JITSI_KEY_ID}
+  - JITSI_PRIVATE_KEY_BASE64=${JITSI_PRIVATE_KEY_BASE64}
+  - OTP_SECRET=${OTP_SECRET}
+  - URL_ENCRYPTION_SECRET=${URL_ENCRYPTION_SECRET}
+  - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+  - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+  - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+  - STRIPE_CURRENCY=${STRIPE_CURRENCY:-EUR}
+  - MAX_LOCAL_JITSI_ROOMS=${MAX_LOCAL_JITSI_ROOMS:-150}
+  - FORCE_JAAS_FALLBACK=${FORCE_JAAS_FALLBACK:-false}
+  - JITSI_JAAS_APP_ID=${JITSI_JAAS_APP_ID:-}
+  - JITSI_JAAS_KEY_ID=${JITSI_JAAS_KEY_ID:-}
+  - JITSI_JAAS_PRIVATE_KEY_BASE64=${JITSI_JAAS_PRIVATE_KEY_BASE64:-}
+  - JITSI_LOCAL_SERVER_URL=${JITSI_LOCAL_SERVER_URL:-https://meet.example.com}
+  - JITSI_LOCAL_APP_ID=${JITSI_LOCAL_APP_ID:-vetplatform_local}
+  - JITSI_LOCAL_APP_SECRET=${JITSI_LOCAL_APP_SECRET:-}
+  # TURN & Host IP — inyectado desde el sistema de secretos / host
+  - VPS_HOST=${VPS_HOST}
+  - TURN_SECRET=${TURN_SECRET}
+  - TURN_SERVER_URL=${TURN_SERVER_URL}
+
+services:
+  # 1. FRONTEND: Instancia dedicada a la interfaz visual (UI)
+  frontend:
+    <<: *default-logging
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL:-https://your-project.supabase.co}
+        - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+    image: vetplatform:latest
+    container_name: vetplatform-frontend
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    volumes:
+      - ./.env.local:/app/.env:ro
+    restart: always
+    expose:
+      - "3000"
+    environment: *nextjs-env
+    depends_on:
+      - redis
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000', (r) => process.exit(r.statusCode ? 0 : 1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 2. BACKEND RÉPLICA 1: Instancia dedicada a las APIs y Server Actions
+  backend-1:
+    <<: *default-logging
+    image: vetplatform:latest
+    container_name: vetplatform-backend-1
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    volumes:
+      - ./.env.local:/app/.env:ro
+    restart: always
+    expose:
+      - "3000"
+    environment: *nextjs-env
+    depends_on:
+      - redis
+      - frontend
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000', (r) => process.exit(r.statusCode ? 0 : 1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 3. BACKEND RÉPLICA 2: Segunda instancia para balanceo de carga y tolerancia a fallos
+  backend-2:
+    <<: *default-logging
+    image: vetplatform:latest
+    container_name: vetplatform-backend-2
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    volumes:
+      - ./.env.local:/app/.env:ro
+    restart: always
+    expose:
+      - "3000"
+    environment: *nextjs-env
+    depends_on:
+      - redis
+      - frontend
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000', (r) => process.exit(r.statusCode ? 0 : 1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 4. REDIS: Caché y Rate Limiting compartido (Aislado internamente en red Docker)
+  redis:
+    <<: *default-logging
+    image: redis:7-alpine
+    container_name: vetplatform-redis
+    restart: always
+    ports:
+      - "127.0.0.1:6379:6379"
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # 5. GATEWAY (Nginx): Reverse Proxy y Load Balancer expuesto al Host/Internet
+  nginx-gateway:
+    <<: *default-logging
+    image: nginx:alpine
+    container_name: vetplatform-nginx-gateway
+    restart: always
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
+
+  # 6. COTURN: TURN/STUN relay para WebRTC P2P
+  # Necesario cuando los browsers tienen UDP bloqueado (VPNs, firewalls corporativos).
+  # Usa autenticación temporal HMAC-SHA1 — credenciales generadas en /api/video/token.
+  # Variables requeridas en el host (via sistema de secretos):
+  #   TURN_SECRET    → mismo valor que TURN_SECRET del servicio Next.js
+  #   TURN_RELAY_IP  → IP pública o LAN del servidor donde corre coturn
+  coturn:
+    <<: *default-logging
+    image: coturn/coturn:latest
+    container_name: vetplatform-coturn
+    restart: always
+    network_mode: host
+    volumes:
+      - ./services/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--relay-ip=${VPS_HOST}"
+      - "--static-auth-secret=${TURN_SECRET}"
+    healthcheck:
+      test: ["CMD-SHELL", "pidof turnserver || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  redis_data:

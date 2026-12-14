@@ -1,0 +1,25 @@
+{
+  "sandbox-perimeter-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/perimeter-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "autonomous-quality-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/quality-gate-stop.mjs",
+        "timeout": 60
+      }
+    ]
+  }
+}

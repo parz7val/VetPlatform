@@ -1,0 +1,180 @@
+===============================================================================
+DOCUMENTO DE ESPECIFICACIÓN FUNCIONAL Y TÉCNICA
+SISTEMA DE AGENDADO DE CITAS - PLATAFORMA PETFHANS
+===============================================================================
+
+-------------------------------------------------------------------------------
+SECCIÓN 1: GUÍA DE NEGOCIO Y REGLAS FUNCIONALES
+(Diseñado para Administración, Veterinarios y Equipo General)
+-------------------------------------------------------------------------------
+
+1.1 VISIÓN GENERAL DEL SISTEMA
+
+El sistema de agendado de citas de Petfhans conecta a tutores de mascotas con veterinarios independientes o clínicas. El sistema garantiza tres pilares fundamentales:
+
+1. Protección Financiera Total: El tutor paga a través de una pasarela bancaria segura con cifrado (Stripe). El dinero se resguarda en la plataforma y se confirma el 100% de la reserva antes de la cita.
+2. Control Horario Estricto: Ningún veterinario puede recibir dos citas al mismo tiempo, ni se le pueden agendar citas durante sus tiempos de descanso o fuera de su jornada máxima de 12 horas laborables.
+3. Transparencia y Reembolsos Automáticos: Si una cita se cancela dentro del tiempo permitido por el servicio o el veterinario rechaza la consulta, el dinero regresa automáticamente a la tarjeta del tutor sin trámites manuales.
+4. Hilo Único de Conversación por Persona: Todas las citas y mensajes entre un tutor y un veterinario se agrupan en un único chat activo reutilizable, evitando la duplicación de conversaciones.
+
+
+1.2 MATRIZ DE MODALIDADES Y TIPOS DE CITA
+
+El sistema categoriza el agendado según dos dimensiones independientes: Tipo de Cita (appointment_type) y Modalidad de Atención (modality).
+
+-------------------------------------------------------------------------------
+Forma de Atención           Cita Programada (Futuro)    Cita Inmediata (Urgencia)
+-------------------------------------------------------------------------------
+Presencial (Clínica/Casa)   Permitido                   No permitido
+Videollamada (Telemedicina) Permitido                   Obligatorio (En vivo WebRTC)
+-------------------------------------------------------------------------------
+
+
+1.3 CITA PROGRAMADA (AGENDAMIENTO FUTURO)
+
+- Selección de Horario: El tutor selecciona una fecha futura (>= Fecha Actual) y un bloque de tiempo disponible en la agenda del profesional.
+- Pago Inmediato en Reserva: El tutor realiza el pago del 100% en el Paso 8 del asistente de agendado (Stripe Checkout). Al autorizarse el pago, la cita pasa automáticamente a estado 'confirmed' y la factura a 'paid'.
+- Tiempos de Descanso Automáticos: Después de cada atención (por ejemplo, una consulta de 45 minutos más 15 minutos de descanso), el sistema calcula el reposo efectivo:
+  effectiveRest = max(bufferMinutes_schedule, max(restMinutes_services))
+- Reprogramación: El tutor o el veterinario pueden cambiar la fecha u hora sin costo adicional si faltan al menos 2 horas para la cita original. El pago realizado se mantiene vinculado.
+- Cancelación y Reembolso Automático:
+  * Por Tutor: Si la cancelación respeta la ventana de antelación del servicio (2h, 8h, 24h), la API de Stripe ejecuta un reembolso automático del 100% (stripe.refunds.create), marcando la factura y el pago como 'refunded'. Si dista menos del umbral (o es 'never'), no califica para reembolso.
+  * Por Veterinario / Rechazo: Reembolso 100% automático e incondicional al tutor.
+
+
+1.4 CITA INMEDIATA (VIDEOLLAMADA DE URGENCIA 24/7)
+
+- Modalidad Obligatoria: Videollamada (is_virtual = TRUE).
+- Asignación Temporal Dinámica: appointment_date se fuerza a CURRENT_DATE y appointment_time a CURRENT_TIME en la capa de persistencia.
+- Prohibición de Cancelación o Reprogramación: Debido a su naturaleza de urgencia, las citas inmediatas no admiten cancelación ni reprogramación una vez emitidas.
+- Notificación Instantánea Filtrada: Genera alerta de alta prioridad en tiempo real únicamente si el veterinario está en línea y con disponibilidad activa (is_available = TRUE).
+- Ingreso a Sala: Tras ser aceptada (/api/vet/appointments/[id]/accept-immediate), se habilita el token de sala Daily.co/WebRTC para el inicio del video peer-to-peer.
+
+
+1.5 GARANTÍAS DE SEGURIDAD FINANCIERA Y PROTECCIÓN ANTIFRAUDE
+
+- Inmutabilidad de Precios (price_snapshot): El cliente no puede imponer ni manipular precios. El backend consulta los precios vigentes en medical_services y almacena la foto inmutable del precio al momento de la reserva.
+- Prevención de Cobro Doble (Idempotencia): El proceso detecta transacciones duplicadas y garantiza un único cobro.
+- Límite de Jornada Laboral de 12 Horas: Impide que un veterinario configure más de 12 horas diarias de atención (720 minutos) mediante trigger en la base de datos (trg_check_workday_12h_limit). Excepción: Servicios catalogados como Urgencias 24/7 (is_emergency = TRUE).
+- Seguridad Anti-IDOR y Anti-BOLA: Cada mutación valida la pertenencia estricta de la mascota al tutor autenticado.
+
+
+===============================================================================
+SECCIÓN 2: ESPECIFICACIÓN TÉCNICA Y ARQUITECTURA
+(Diseñado para el Equipo de Desarrollo de Software)
+===============================================================================
+
+2.1 ARQUITECTURA DEL SISTEMA
+
+- Frontend: Next.js (App Router), TypeScript, TailwindCSS, Lucide Icons.
+- Capa de Dominio Puro: Módulo schedule-logic.ts en src/app/vet/(protected)/appointments/schedule/schedule-logic.ts para cálculos puros de solapamientos y descansos.
+- Backend y Persistencia: Supabase (PostgreSQL), procedimientos almacenados (RPCs) con seguridad SECURITY DEFINER (create_appointment_with_services, close_appointment_transaction, check_appointment_time_diff, increment_abrupt_cancellations).
+- Pasarela de Pago: API de Stripe (/v1/checkout/sessions y /v1/refunds) con verificación de firmas HMAC de Webhooks (stripe-signature).
+- Sala de Videollamada: API Daily.co (/api/appointments/[id]/call) con heartbeat de presencia (/api/appointments/[id]/video-presence).
+
+
+2.2 ALGORITMO DE CÁLCULO DE SLOTS Y SOLAPAMIENTO HORARIO
+
+El descanso efectivo por bloque de agenda se determina mediante la fórmula:
+effectiveRest = max(bufferMinutes_schedule, max(restMinutes_services))
+
+La condición matemática de colisión entre un intervalo solicitado A y una cita existente B es:
+Start_A < (End_B + effectiveRest_B) AND (End_A + effectiveRest_A) > Start_B
+
+Se verifican colisiones cruzadas para vet_id, owner_id y pet_id (evita que un tutor o mascota se solape consigo mismo).
+
+
+2.3 IDEMPOTENCIA EN EL CIERRE DE CONSULTA (RPC close_appointment_transaction)
+
+Al finalizar la videollamada, el procedimiento almacenado close_appointment_transaction ejecuta:
+SELECT id FROM public.invoices WHERE appointment_id = p_appointment_id;
+
+Si la factura ya existía (creada durante el agendamiento con estado 'paid'), se reutiliza la misma factura sin duplicar registros en estado 'pending'.
+
+
+2.4 MAPEO DE RUTAS UI Y ENDPOINTS API
+
+Rutas de Interfaz (Frontend):
+- /owner/appointments : Dashboard del tutor con listado de citas (pendientes, confirmadas, completadas, canceladas) y acciones.
+- /owner/appointments/book : Wizard interactivo de 9 pasos (BookingWizard.tsx).
+- /owner/appointments/[id] : Detalle de la cita para el tutor, contador regresivo y videollamada.
+- /directorio/vets/[id] : Perfil público del veterinario con entrada directa pre-seleccionando al profesional.
+- /vet/appointments : Panel/Agenda del veterinario con citas asignadas.
+- /vet/appointments/[id] : Detalle de cita para el veterinario (Aceptar, Rechazar, Iniciar Videollamada).
+- /vet/appointments/schedule : Editor de disponibilidad semanal (ScheduleEditor.tsx / schedule-logic.ts).
+- /vet/servicios : Catálogo de servicios médicos (ServicesClient.tsx).
+
+Endpoints API (Backend):
+- GET /api/appointments/slots : Cálculo de bloques de horarios disponibles.
+- POST /api/appointments : Endpoint de creación de citas.
+- GET/PATCH/DELETE /api/appointments/[id] : Obtención, actualización y cancelación de cita.
+- POST /api/appointments/immediate : Solicitud de consulta inmediata por videollamada.
+- GET/POST /api/appointments/[id]/call : Generación de tokens para la sala Daily.co / WebRTC.
+- POST /api/webhooks/payments : Endpoint seguro con verificación HMAC de firmas Stripe (stripe-signature).
+- POST /api/vet/appointments/[id]/accept : Aceptación explícita por veterinario.
+- POST /api/vet/appointments/[id]/accept-immediate : Aceptación de videollamada inmediata.
+- POST /api/vet/appointments/[id]/reject : Rechazo de solicitud (con gatillo de reembolso automático).
+
+
+2.5 WIZARD DE AGENDADO EN CLIENTE (9 PASOS)
+
+Ubicación: src/app/owner/appointments/book/
+
+Paso 1 (Step1Welcome.tsx): Presentación general.
+Paso 2 (Step2Pet.tsx): Selección de la mascota.
+Paso 3 (Step3Type.tsx): Elección entre Cita Programada vs Cita Inmediata.
+Paso 4 (Step4Modality.tsx): Elección entre Presencial vs Videollamada.
+Paso 5 (Step5Vet.tsx): Selección del veterinario atendiente.
+Paso 6 (Step6Services.tsx): Selección del servicio médico requerido.
+Paso 7 (Step7Schedule.tsx): Selección del día y slot horario disponible (consumiendo /api/appointments/slots).
+Paso 8 (Step8Payment.tsx): Desglose financiero y pasarela de cobro 100% inmediato (Stripe Checkout / Simulador Tester) con indicación de la política de cancelación más restrictiva.
+Paso 9 (Step9Confirm.tsx): Confirmación final mediante Server Action createAppointment.
+
+
+===============================================================================
+SECCIÓN 3: ANEXO DE SERVICIOS CLÍNICOS, POLÍTICAS Y BIOSEGURIDAD
+===============================================================================
+
+3.1 CLASIFICACIÓN PARA LAS TRES MODALIDADES DE SERVICIOS (modality)
+
+El catálogo médico de Petfhans clasifica los servicios bajo tres modalidades de atención:
+
+1. presencial (Atención Presencial en Clínica o Domicilio):
+   - Requiere la presencia física de la mascota y del equipo profesional veterinario.
+   - Aplica obligatoriamente a todos los procedimientos que involucran intervención física, cirugía, instrumentación o toma de muestras.
+2. videollamada (Telemedicina / Consulta Virtual):
+   - Canal 100% digital síncrono mediante llamada WebRTC.
+   - Reservado exclusivamente para orientación médica, consultas generales, seguimiento y evaluación preliminar (triaje).
+3. ambas (Híbrida / Presencial + Telemedicina):
+   - Habilita al tutor para elegir libremente al agendar entre modalidad presencial o videollamada.
+   - Solo disponible para servicios cuyas características médicas permitan ambas alternativas.
+
+
+3.2 MATRIZ DE CATEGORÍAS CLÍNICAS VS MODALIDADES PERMITIDAS
+
+------------------------------------------------------------------------------------------------------------------------
+Categoría Clínica (clinical_category)   Ícono / Símbolo   Modalidades Permitidas      Justificación Médica y Bioseguridad
+------------------------------------------------------------------------------------------------------------------------
+Cirugía y Quirófano (cirugia)           Scissors (✂️)     presencial (Exclusivo)      Intervención invasiva que requiere área quirúrgica estéril, instrumental y anestesia física.
+Odontología y Limpieza (odontologia)   Sparkles (🦷)     presencial (Exclusivo)      Profilaxis, tartrectomía ultrasónica y exodoncia que requieren equipos odontológicos físicos.
+Rehabilitación y Terapias              HeartPulse (🐾)   presencial (Exclusivo)      Fisioterapia, hidroterapia y ejercicios cinéticos que exigen manipulación corporal directa.
+Medicina Preventiva (preventiva)       Syringe (💉)      presencial (Exclusivo)      Administración inyectable de biológicos (vacunas), microchips y desparasitación física.
+Diagnóstico y Laboratorio              Microscope (🔬)   presencial (Exclusivo)      Toma de muestras de fluidos, imágenes diagnósticas (Rayos X / Ecografías) y laboratorio.
+Consultas y Revisiones (consulta)      Stethoscope (🩺)  presencial | videollamada   Anamnesis general, revisiones de alta, lectura de exámenes, conducta/etología y nutrición.
+                                                         | ambas
+Urgencias y Emergencias (emergencia)   Flame (🚨)        presencial | videollamada   Triaje virtual de urgencia previo o estabilización presencial de emergencia en clínica.
+                                                         | ambas
+------------------------------------------------------------------------------------------------------------------------
+
+
+3.3 POLÍTICAS DE VALIDACIÓN, GARANTÍA DE INTEGRIDAD Y PERSISTENCIA EN BD
+
+1. Restricción a Nivel de Base de Datos (PostgreSQL CHECK & Trigger):
+   - Se ejecuta el constraint chk_medical_services_category_modality y el trigger trg_medical_services_presencial_modality (Migración SQL #141) sobre public.medical_services.
+   - Si se intenta insertar o actualizar un servicio con categoría presencial obligatoria (cirugia, odontologia, rehabilitacion, preventiva, diagnostico) especificando modalidad videollamada o ambas, el motor de base de datos fuerza automáticamente modality := 'presencial'.
+2. Saneamiento Automático de Datos Preexistentes:
+   - Todo servicio médico previamente creado que contravenga las reglas de bioseguridad es auto-corregido a modality = 'presencial' al ejecutarse la migración #141.
+3. Validación en Servidor y Capa BFF (services.utils.ts):
+   - validateMedicalServicePayload y getCompatibleModality aseguran que la capa de aplicación revalide el canal antes de emitir transacciones financieras o de agendamiento.
+4. Experiencia de Usuario y Bloqueo en Formulario (ServiceForm.tsx):
+   - Al seleccionar una categoría presencial obligatoria, los botones videollamada y ambas se inhabilitan visualmente y se despliega un banner de advertencia explicativo para el profesional.

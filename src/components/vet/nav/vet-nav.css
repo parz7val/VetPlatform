@@ -1,0 +1,392 @@
+/* Vet Navigation & Layout Styles */
+
+.vp-vet-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: 220px;
+  background: var(--vp-white, #fff);
+  border-right: 1px solid var(--vp-border, #f1f5f9);
+  transition: transform 0.3s ease;
+}
+
+.vp-vet-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.vp-vet-nav-item[data-active="true"] {
+  background: var(--vp-coral-soft, rgba(59, 169, 156, 0.1));
+  color: var(--vp-coral, #3ba99c);
+  font-weight: 700;
+}
+
+.vp-vet-nav-item[data-active="false"] {
+  color: #64748b;
+}
+
+.vp-vet-nav-item[data-active="false"]:hover {
+  background: var(--vp-surface, #f8fafc);
+  color: #0f172a;
+}
+
+.vp-vet-drawer-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  min-height: 44px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.vp-vet-drawer-nav-item[data-active="true"] {
+  background: var(--vp-coral-soft, rgba(59, 169, 156, 0.1));
+  color: var(--vp-coral, #3ba99c);
+  font-weight: 700;
+}
+
+.vp-vet-drawer-nav-item[data-active="false"] {
+  color: #475569;
+}
+
+.vp-vet-drawer-nav-item[data-active="false"]:hover {
+  background: var(--vp-surface, #f8fafc);
+  color: #0f172a;
+}
+
+.vp-mob-header {
+  display: none;
+}
+
+.vp-mob-bottom {
+  display: none;
+}
+
+.vp-mob-menu-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-border, #e2e8f0);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vp-ink, #0f172a);
+}
+
+.vp-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72vw;
+  max-width: 280px;
+  background: var(--vp-white, #fff);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (max-width: 767px) {
+  .vp-vet-sidebar {
+    display: none !important;
+  }
+
+  .vp-mob-header {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: var(--vp-white, #fff);
+    border-bottom: 0.5px solid var(--vp-border, #e2e8f0);
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .vp-mob-header-inner {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+  }
+
+  .vp-mob-bottom {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: var(--vp-white, #fff);
+    border-top: 0.5px solid var(--vp-border, #e2e8f0);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .vp-mob-bottom-inner {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+  }
+
+  .vp-main-content {
+    margin-left: 0 !important;
+    padding: calc(56px + env(safe-area-inset-top) + 16px) 16px calc(60px + env(safe-area-inset-bottom) + 16px) !important;
+    min-width: 0;
+  }
+}
+
+/* ── INCOMING CALL MODAL & AVAILABILITY STYLES ── */
+
+@keyframes pulse-green {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.1);
+  }
+}
+
+@keyframes ring-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 16px rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vp-incoming-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 20px;
+}
+
+.vp-incoming-card {
+  background: #fff;
+  border-radius: 28px;
+  padding: 32px 24px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+  animation: slide-up 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.inc-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+  justify-content: center;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.inc-btn-reject,
+.inc-btn-postpone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #6b7280;
+  flex: 1;
+}
+
+.inc-btn-reject div,
+.inc-btn-postpone div {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  color: #374151;
+  transition: transform 0.1s;
+}
+
+.inc-btn-reject div {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+.inc-btn-accept {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #16a34a;
+  flex: 1.5;
+}
+
+.inc-btn-accept div {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(34, 197, 94, 0.4);
+  margin: 0 auto;
+  transition: transform 0.1s;
+}
+
+.inc-btn-reject:active div,
+.inc-btn-postpone:active div,
+.inc-btn-accept:active div {
+  transform: scale(0.9);
+}
+
+.inc-btn-accept span,
+.inc-btn-reject span,
+.inc-btn-postpone span {
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.inc-postpone-btn {
+  padding: 16px;
+  border-radius: 16px;
+  background: #f3f4f6;
+  border: none;
+  color: #1f2937;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.inc-postpone-btn:active {
+  background: #e5e7eb;
+}
+
+@media (max-width: 767px) {
+  .vp-incoming-overlay {
+    background: var(--vp-coral, #ef4444);
+    padding: 0;
+    align-items: stretch;
+  }
+  .vp-incoming-card {
+    background: transparent;
+    border-radius: 0;
+    max-width: none;
+    box-shadow: none;
+    justify-content: center;
+    padding: 32px 24px;
+    color: #fff;
+  }
+  .vp-incoming-card .inc-title {
+    color: rgba(255, 255, 255, 0.9) !important;
+  }
+  .vp-incoming-card .inc-name {
+    color: #fff !important;
+    font-size: 32px !important;
+    margin-bottom: 8px !important;
+  }
+  .vp-incoming-card .inc-owner {
+    color: rgba(255, 255, 255, 0.8) !important;
+    font-size: 16px !important;
+  }
+  .vp-incoming-card .inc-reason {
+    color: rgba(0, 0, 0, 0.8) !important;
+    background: rgba(255, 255, 255, 0.95) !important;
+    margin-bottom: 48px !important;
+  }
+  .vp-incoming-card .inc-ring {
+    background: rgba(255, 255, 255, 0.2) !important;
+  }
+
+  .inc-actions {
+    justify-content: space-between;
+    padding: 0 10px;
+    margin-top: auto;
+    flex: 0;
+  }
+  .inc-btn-reject,
+  .inc-btn-postpone {
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .inc-btn-reject div {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+  }
+  .inc-btn-postpone div {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+  }
+  .inc-btn-accept {
+    color: #fff;
+  }
+  .inc-btn-accept div {
+    background: #fff;
+    color: var(--vp-coral, #ef4444);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    width: 84px;
+    height: 84px;
+  }
+  .inc-btn-accept div svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .inc-postpone-btn {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+  .inc-postpone-btn:active {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}

@@ -1,0 +1,83 @@
+name: Database Backup & Maintenance
+
+on:
+  schedule:
+    # Runs every day at 04:00 UTC (low traffic hours)
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  maintenance-and-backup:
+    name: Database Maintenance & Backup
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PostgreSQL Client (cached)
+        run: |
+          sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: Run Database Maintenance Purge
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.SUPABASE_DB_URL }}
+        if: env.DATABASE_URL != ''
+        run: |
+          echo "🧹 Ejecutando procedimiento de mantenimiento en Supabase..."
+          psql "$DATABASE_URL" -c "SELECT public.maintenance_purge_stale_data();" || echo "⚠️ Fallo al ejecutar RPC directo, continuando con respaldo..."
+
+      - name: Generate Compressed Database Backup
+        id: backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.SUPABASE_DB_URL }}
+        if: env.DATABASE_URL != ''
+        run: |
+          mkdir -p backups
+          DATE_STR=$(date +'%Y%m%d_%H%M%S')
+          BACKUP_FILE="backups/vetplatform_db_${DATE_STR}.sql.gz"
+          echo "📦 Generando backup comprimido en ${BACKUP_FILE}..."
+          pg_dump "$DATABASE_URL" \
+            --clean \
+            --if-exists \
+            --no-owner \
+            --no-privileges \
+            --quote-all-identifiers \
+            | gzip -9 > "$BACKUP_FILE"
+
+          # Verificar integridad — falla el step si el archivo está corrupto
+          if ! gzip -t "$BACKUP_FILE"; then
+            echo "❌ El backup generado está corrupto o vacío."
+            exit 1
+          fi
+
+          BACKUP_SIZE=$(du -sh "$BACKUP_FILE" | cut -f1)
+          echo "BACKUP_FILE=${BACKUP_FILE}" >> $GITHUB_ENV
+          echo "BACKUP_SIZE=${BACKUP_SIZE}" >> $GITHUB_ENV
+          echo "✅ Backup generado correctamente: ${BACKUP_FILE} (${BACKUP_SIZE})"
+
+      - name: Upload Backup as Secure Artifact (30 days retention)
+        uses: actions/upload-artifact@v4
+        if: env.DATABASE_URL != ''
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+
+      - name: Write Job Summary
+        if: always()
+        run: |
+          if [ -n "$BACKUP_FILE" ]; then
+            echo "### ✅ Backup completado" >> $GITHUB_STEP_SUMMARY
+            echo "- **Archivo:** \`$BACKUP_FILE\`" >> $GITHUB_STEP_SUMMARY
+            echo "- **Tamaño:** $BACKUP_SIZE" >> $GITHUB_STEP_SUMMARY
+            echo "- **Retención:** 30 días (artifact de GitHub)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "### ❌ Backup NO completado" >> $GITHUB_STEP_SUMMARY
+            echo "Revisa los logs del job para más detalles." >> $GITHUB_STEP_SUMMARY
+          fi

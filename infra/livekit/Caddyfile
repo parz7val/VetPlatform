@@ -1,0 +1,11 @@
+{$LIVEKIT_DOMAIN:localhost} {
+	encode zstd gzip
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		reverse_proxy livekit:7880
+	}
+}

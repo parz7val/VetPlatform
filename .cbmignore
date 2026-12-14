@@ -1,0 +1,34 @@
+# =============================================================================
+# Petfhans Platform — Codebase Memory MCP Ignore File (.cbmignore)
+# Excluye código no aplicable, legacy o infraestructura para sanear el grafo
+# =============================================================================
+
+# --- Legacy & Stack Desacoplado ---
+# Jitsi Meet local fue desacoplado en favor de WebRTC / LiveKit / Coturn
+services/jitsi-local/
+services/jitsi-local/**
+
+# --- Contenedores Nativos Móviles (Capacitor) ---
+android/
+android/**
+ios/
+ios/**
+
+# --- Migraciones Históricas Previas al Baseline ---
+migrations_archive_pre_baseline/
+**/migrations_archive_pre_baseline/**
+supabase/migrations_archive_pre_baseline/
+
+# --- Suites de Pruebas de Carga y Pentest ---
+scripts/perf-ddos-tests.ts
+scripts/pentest-suite.ts
+scripts/pentest-suite.mts
+scripts/pentest-in-process.ts
+
+# --- Builds y Salidas Temporales ---
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/

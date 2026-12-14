@@ -1,0 +1,25 @@
+{
+  "name": "VetPlatform — Plataforma Veterinaria Inteligente",
+  "short_name": "VetPlatform",
+  "description": "Plataforma veterinaria inteligente con IA clínica, historiales médicos digitales, consultas y portal para tutores de mascotas.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3ba99c",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo-vp.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "categories": ["health", "medical", "productivity"]
+}

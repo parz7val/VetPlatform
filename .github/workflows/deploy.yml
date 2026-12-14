@@ -1,0 +1,573 @@
+name: Deploy Producción VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write  # Permiso para escribir en GitHub Container Registry (ghcr.io)
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  ci:
+    name: Lint + Type Check + Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Type check
+        run: pnpm tsc --noEmit
+
+      - name: Unit tests (lógica pura, sin jsdom)
+        run: pnpm run test:ci
+
+  test-ui:
+    name: Component Tests (no-bloqueante)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Component tests (React/jsdom)
+        run: pnpm run test:ui
+
+
+  build-app:
+    name: Build & Push App Image
+    runs-on: ubuntu-latest
+    needs: ci
+    environment: production
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable=true
+            type=sha,format=long
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=main-app
+          cache-to: type=gha,mode=max,scope=main-app
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+
+  build-voice-agent:
+    name: Build & Push Voice Agent Image
+    runs-on: ubuntu-latest
+    needs: ci
+    environment: production
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta-voice-agent
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-voice-agent
+          tags: |
+            type=raw,value=latest,enable=true
+            type=sha,format=long
+
+      - name: Build and push voice-agent Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/voice-agent
+          push: true
+          provenance: false
+          tags: ${{ steps.meta-voice-agent.outputs.tags }}
+          labels: ${{ steps.meta-voice-agent.outputs.labels }}
+          cache-from: type=gha,scope=voice-agent
+          cache-to: type=gha,mode=max,scope=voice-agent
+
+  deploy:
+    name: Deploy al VPS
+    runs-on: ubuntu-latest
+    needs: [build-app, build-voice-agent]
+    environment: production
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          REGISTRY: ${{ env.REGISTRY }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || vars.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || vars.RESEND_API_KEY }}
+          DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY || vars.DEEPGRAM_API_KEY }}
+          JITSI_APP_ID: ${{ secrets.JITSI_APP_ID || vars.JITSI_APP_ID }}
+          JITSI_KEY_ID: ${{ secrets.JITSI_KEY_ID || vars.JITSI_KEY_ID }}
+          JITSI_PRIVATE_KEY_BASE64: ${{ secrets.JITSI_PRIVATE_KEY_BASE64 || vars.JITSI_PRIVATE_KEY_BASE64 }}
+          # Voice stack (LiveKit self-hosted worker) — kill-switch, off by
+          # default. See openspec/... or the deploy PR description for the
+          # activation checklist. Unset/anything-but-"true" = the voice
+          # section of the script below never runs; the web service deploys
+          # exactly as it does today.
+          VOICE_STACK_ENABLED: ${{ vars.VOICE_STACK_ENABLED || secrets.VOICE_STACK_ENABLED }}
+          LIVEKIT_API_KEY: ${{ secrets.LIVEKIT_API_KEY || vars.LIVEKIT_API_KEY }}
+          LIVEKIT_API_SECRET: ${{ secrets.LIVEKIT_API_SECRET || vars.LIVEKIT_API_SECRET }}
+          VOICE_INTERNAL_SECRET: ${{ secrets.VOICE_INTERNAL_SECRET || vars.VOICE_INTERNAL_SECRET }}
+          # El secret del repo se llama API_KEY_OPENAI. Apuntar aquí a
+          # OPENAI_API_KEY lo resolvía a cadena vacía sin error, y el arranque
+          # moría más abajo en la comprobación del compose.
+          VOICE_WORKER_OPENAI_API_KEY: ${{ secrets.API_KEY_OPENAI || secrets.OPENAI_API_KEY || vars.API_KEY_OPENAI || vars.OPENAI_API_KEY }}
+          VOICE_TTS_PROVIDER: ${{ vars.VOICE_TTS_PROVIDER || secrets.VOICE_TTS_PROVIDER }}
+          INWORLD_API_KEY: ${{ secrets.INWORLD_API_KEY || vars.INWORLD_API_KEY }}
+          INWORLD_VOICE_ID: ${{ vars.INWORLD_VOICE_ID || secrets.INWORLD_VOICE_ID }}
+          # URL pública del LiveKit, la que recibe el navegador. Distinta de la
+          # interna del worker (ws://livekit:7880). Requiere que el subdominio
+          # resuelva y que nginx haga de proxy TLS hacia 127.0.0.1:7880.
+          VOICE_PUBLIC_URL: ${{ vars.VOICE_PUBLIC_URL || secrets.VOICE_PUBLIC_URL }}
+          # `simulated` habilita agendarCita, que confirma citas que NO existen
+          # en la base de datos. Sólo para demos.
+          VOICE_SCHEDULING_MODE: ${{ vars.VOICE_SCHEDULING_MODE || secrets.VOICE_SCHEDULING_MODE }}
+          # Muestra u oculta el asistente de voz en la interfaz del tutor (el
+          # botón "Hablar" del chat y el botón flotante de micrófono) y habilita
+          # /api/owner/voice/token. Sin definir queda apagado: la base de
+          # conocimiento está vacía y toda consulta clínica se abstiene.
+          # Flags: SOLO vars (ver docs/feature-flags.md). Sin fallback a secrets:
+          # un secret heredado con el mismo nombre reactivó esta flag en sep-2026.
+          VOICE_ASSISTANT_ENABLED: ${{ vars.VOICE_ASSISTANT_ENABLED }}
+          JITSI_SELF_HOSTED_URL: ${{ secrets.JITSI_SELF_HOSTED_URL || vars.JITSI_SELF_HOSTED_URL || secrets.JITSI_LOCAL_SERVER_URL || vars.JITSI_LOCAL_SERVER_URL }}
+          JITSI_SELF_HOSTED_APP_ID: ${{ secrets.JITSI_SELF_HOSTED_APP_ID || vars.JITSI_SELF_HOSTED_APP_ID || secrets.JITSI_LOCAL_APP_ID || vars.JITSI_LOCAL_APP_ID }}
+          JITSI_SELF_HOSTED_SECRET: ${{ secrets.JITSI_SELF_HOSTED_SECRET || secrets.JITSI_LOCAL_APP_SECRET }}
+          JVB_TCP_HARVESTER_DISABLED: ${{ vars.JVB_TCP_HARVESTER_DISABLED || secrets.JVB_TCP_HARVESTER_DISABLED || 'false' }}
+          JVB_TCP_PORT: ${{ vars.JVB_TCP_PORT || secrets.JVB_TCP_PORT || '4443' }}
+          VPS_HOST: ${{ secrets.VPS_HOST || vars.VPS_HOST }}
+          TURN_SECRET: ${{ secrets.TURN_SECRET || vars.TURN_SECRET }}
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY || vars.MINIMAX_API_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET || vars.CRON_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}
+        with:
+          host: ${{ secrets.VPS_HOST || vars.VPS_HOST }}
+          username: ${{ secrets.VPS_USER || vars.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY || vars.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || vars.VPS_PORT || 22 }}
+          timeout: 60s
+          command_timeout: 30m
+          envs: REGISTRY,IMAGE_NAME,GITHUB_TOKEN,ACTOR,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,RESEND_API_KEY,DEEPGRAM_API_KEY,JITSI_APP_ID,JITSI_KEY_ID,JITSI_PRIVATE_KEY_BASE64,JITSI_SELF_HOSTED_URL,JITSI_SELF_HOSTED_APP_ID,JITSI_SELF_HOSTED_SECRET,JVB_TCP_HARVESTER_DISABLED,JVB_TCP_PORT,VOICE_STACK_ENABLED,LIVEKIT_API_KEY,LIVEKIT_API_SECRET,VOICE_INTERNAL_SECRET,VOICE_WORKER_OPENAI_API_KEY,VOICE_TTS_PROVIDER,INWORLD_API_KEY,INWORLD_VOICE_ID,VOICE_PUBLIC_URL,VOICE_SCHEDULING_MODE,VOICE_ASSISTANT_ENABLED,VPS_HOST,TURN_SECRET,MINIMAX_API_KEY,CRON_SECRET,GEMINI_API_KEY
+          script: |
+            set -e
+
+            echo "📦 Entrando al directorio del proyecto..."
+            cd /var/www/vetplatform
+
+            echo "🔑 Iniciando sesión en ghcr.io..."
+            echo "$GITHUB_TOKEN" | docker login $REGISTRY -u $ACTOR --password-stdin
+
+            # Escribir el .env de producción con printf para evitar que caracteres
+            # especiales en los secrets ($, !, \n, \) rompan la interpolación del
+            # here-doc. GitHub Secrets es la única fuente de verdad — este fichero
+            # se sobreescribe completo en cada deploy; nunca editarlo a mano en el VPS.
+            # Se escribe primero a .env.tmp y luego se hace mv atómico para evitar
+            # que un fallo a mitad deje .env vacío y caiga la app en el próximo restart.
+            echo "🔐 Escribiendo variables de entorno en el VPS..."
+            printf '%s\n' \
+              "REGISTRY=${REGISTRY}" \
+              "IMAGE_NAME=${IMAGE_NAME}" \
+              "NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}" \
+              "NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}" \
+              "SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}" \
+              "RESEND_API_KEY=${RESEND_API_KEY}" \
+              "DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}" \
+              "JITSI_APP_ID=${JITSI_APP_ID}" \
+              "JITSI_KEY_ID=${JITSI_KEY_ID}" \
+              "JITSI_PRIVATE_KEY_BASE64=${JITSI_PRIVATE_KEY_BASE64}" \
+              "JITSI_SELF_HOSTED_URL=${JITSI_SELF_HOSTED_URL}" \
+              "JITSI_SELF_HOSTED_APP_ID=${JITSI_SELF_HOSTED_APP_ID}" \
+              "JITSI_SELF_HOSTED_SECRET=${JITSI_SELF_HOSTED_SECRET}" \
+              "JITSI_LOCAL_SERVER_URL=${JITSI_SELF_HOSTED_URL}" \
+              "JITSI_LOCAL_APP_ID=${JITSI_SELF_HOSTED_APP_ID}" \
+              "JITSI_LOCAL_APP_SECRET=${JITSI_SELF_HOSTED_SECRET}" \
+              "VPS_HOST=${VPS_HOST}" \
+              "TURN_SECRET=${TURN_SECRET}" \
+              "MINIMAX_API_KEY=${MINIMAX_API_KEY}" \
+              "CRON_SECRET=${CRON_SECRET}" \
+              "GEMINI_API_KEY=${GEMINI_API_KEY}" \
+              > .env.tmp
+
+            if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+            echo "🎙️ Escribiendo variables del stack de voz..."
+            printf '%s\n' \
+              "LIVEKIT_API_KEY=${LIVEKIT_API_KEY}" \
+              "LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}" \
+              "VOICE_INTERNAL_SECRET=${VOICE_INTERNAL_SECRET}" \
+              "OPENAI_API_KEY=${VOICE_WORKER_OPENAI_API_KEY}" \
+              "API_KEY_OPENAI=${VOICE_WORKER_OPENAI_API_KEY}" \
+              "VOICE_TTS_PROVIDER=${VOICE_TTS_PROVIDER}" \
+              "INWORLD_API_KEY=${INWORLD_API_KEY}" \
+              "INWORLD_VOICE_ID=${INWORLD_VOICE_ID}" \
+              "NEXT_PUBLIC_LIVEKIT_URL=${VOICE_PUBLIC_URL}" \
+              "VOICE_ASSISTANT_ENABLED=${VOICE_ASSISTANT_ENABLED:-false}" \
+              "VOICE_SCHEDULING_MODE=${VOICE_SCHEDULING_MODE:-off}" \
+              >> .env.tmp
+
+            if [ -z "$VOICE_PUBLIC_URL" ]; then
+              echo "❌ VOICE_PUBLIC_URL vacía. El navegador no sabría a qué"
+              echo "   servidor LiveKit conectarse y la voz fallaría en silencio."
+              echo "   Defínela como variable de repositorio, p. ej."
+              echo "   wss://voice.example.com, o apaga VOICE_STACK_ENABLED."
+              exit 1
+            fi
+            fi
+
+            # mv atómico: si algo falló arriba, .env.tmp no existe y .env no se toca
+            mv .env.tmp .env
+            chmod 600 .env
+
+            if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+            echo "🎙️ Escribiendo la configuración de LiveKit..."
+            printf '%s\n' \
+              'port: 7880' \
+              'bind_addresses:' \
+              '  - 0.0.0.0' \
+              '' \
+              'rtc:' \
+              '  tcp_port: 7881' \
+              '  udp_port: 7882' \
+              '  use_external_ip: false' \
+              '' \
+              'redis:' \
+              '  address: voice-redis:6379' \
+              '' \
+              'logging:' \
+              '  level: warn' \
+              '  json: true' \
+              '' \
+              'room:' \
+              '  auto_create: true' \
+              '  empty_timeout: 300' \
+              '  departure_timeout: 20' \
+              > livekit.yaml
+            fi
+
+            # Crear docker-compose.yml de producción dinámicamente en el servidor
+            echo "📄 Creando docker-compose.yml de producción..."
+            cat << 'EOF' > docker-compose.yml
+            services:
+              web:
+                image: ${REGISTRY}/${IMAGE_NAME}:latest
+                container_name: vetplatform-app
+                restart: always
+                ports:
+                  - "127.0.0.1:3000:3000"
+                environment:
+                  - PORT=3000
+                  - HOSTNAME=0.0.0.0
+                  - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+                  - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+                  - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
+                  - RESEND_API_KEY=${RESEND_API_KEY}
+                  - DEEPGRAM_API_KEY=${DEEPGRAM_API_KEY}
+                  - JITSI_APP_ID=${JITSI_APP_ID}
+                  - JITSI_KEY_ID=${JITSI_KEY_ID}
+                  - JITSI_PRIVATE_KEY_BASE64=${JITSI_PRIVATE_KEY_BASE64}
+                  - JITSI_SELF_HOSTED_URL=${JITSI_SELF_HOSTED_URL}
+                  - JITSI_SELF_HOSTED_APP_ID=${JITSI_SELF_HOSTED_APP_ID}
+                  - JITSI_SELF_HOSTED_SECRET=${JITSI_SELF_HOSTED_SECRET}
+                  - JITSI_LOCAL_SERVER_URL=${JITSI_SELF_HOSTED_URL}
+                  - JITSI_LOCAL_APP_ID=${JITSI_SELF_HOSTED_APP_ID}
+                  - JITSI_LOCAL_APP_SECRET=${JITSI_SELF_HOSTED_SECRET}
+                  - MAX_LOCAL_JITSI_ROOMS=${MAX_LOCAL_JITSI_ROOMS:-150}
+                  - FORCE_JAAS_FALLBACK=${FORCE_JAAS_FALLBACK:-false}
+                  - JITSI_JAAS_APP_ID=${JITSI_JAAS_APP_ID:-}
+                  - JITSI_JAAS_KEY_ID=${JITSI_JAAS_KEY_ID:-}
+                  - JITSI_JAAS_PRIVATE_KEY_BASE64=${JITSI_JAAS_PRIVATE_KEY_BASE64:-}
+                  - REDIS_URL=redis://vetplatform-redis:6379
+                  # Voz. El servicio no lee el .env entero, sólo esta lista, así
+                  # que escribir las variables en el fichero no basta: sin estas
+                  # líneas la app responde 404 en /api/owner/voice/token porque
+                  # da la feature por apagada.
+                  - VOICE_ASSISTANT_ENABLED=${VOICE_ASSISTANT_ENABLED:-}
+                  - NEXT_PUBLIC_LIVEKIT_URL=${NEXT_PUBLIC_LIVEKIT_URL:-}
+                  - LIVEKIT_API_KEY=${LIVEKIT_API_KEY:-}
+                  - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET:-}
+                  - VOICE_INTERNAL_SECRET=${VOICE_INTERNAL_SECRET:-}
+                  # La app busca la clave de OpenAI con este nombre (embeddings
+                  # del RAG); el worker la quiere como OPENAI_API_KEY.
+                  - API_KEY_OPENAI=${OPENAI_API_KEY:-}
+                  - VPS_HOST=${VPS_HOST}
+                  - TURN_SECRET=${TURN_SECRET}
+                  - MINIMAX_API_KEY=${MINIMAX_API_KEY:-}
+                  - CRON_SECRET=${CRON_SECRET:-}
+                  - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+                networks:
+                  - vetplatform_network
+            EOF
+
+            if [ -n "$TURN_SECRET" ]; then
+            cat << 'EOF' >> docker-compose.yml
+              coturn:
+                image: coturn/coturn:latest
+                container_name: vetplatform-coturn
+                restart: always
+                network_mode: host
+                volumes:
+                  - ./services/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+                command:
+                  - "-c"
+                  - "/etc/coturn/turnserver.conf"
+                  - "--relay-ip=${VPS_HOST}"
+                  - "--static-auth-secret=${TURN_SECRET}"
+                healthcheck:
+                  test: ["CMD-SHELL", "pidof turnserver || exit 1"]
+                  interval: 15s
+                  timeout: 5s
+                  retries: 3
+            EOF
+            fi
+
+            if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+            # Servicios del stack de voz — derivados de docker-compose.voice.yml,
+            # mantener sincronizado a mano si ese archivo cambia. Sin Caddy acá:
+            # nginx (fuera de Docker, en el VPS) hace de proxy TLS en producción.
+            cat << 'EOF' >> docker-compose.yml
+              voice-redis:
+                image: redis:7-alpine
+                container_name: vetplatform-voice-redis
+                command: ["redis-server", "--save", "", "--appendonly", "no", "--protected-mode", "no"]
+                restart: unless-stopped
+                healthcheck:
+                  test: ["CMD", "redis-cli", "ping"]
+                  interval: 10s
+                  timeout: 3s
+                  retries: 5
+                networks:
+                  - voice
+                security_opt:
+                  - no-new-privileges:true
+
+              livekit:
+                image: livekit/livekit-server:v1.13.4
+                container_name: vetplatform-livekit
+                command: ["--config", "/etc/livekit/livekit.yaml"]
+                restart: unless-stopped
+                depends_on:
+                  voice-redis:
+                    condition: service_healthy
+                environment:
+                  LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?Define LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?Define LIVEKIT_API_SECRET}"
+                  # IP pública del VPS (derivada de VPS_HOST) — LiveKit la necesita para anunciar
+                  # candidatos ICE correctos; sin esto la señalización conecta pero el audio nunca llega.
+                  NODE_IP: "${VPS_HOST:-82.223.202.98}"
+                volumes:
+                  - ./livekit.yaml:/etc/livekit/livekit.yaml:ro
+                ports:
+                  - "7881:7881/tcp"
+                  - "7882:7882/udp"
+                  - "127.0.0.1:7880:7880/tcp"
+                healthcheck:
+                  test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:7880/"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 5
+                  start_period: 20s
+                networks:
+                  - voice
+                security_opt:
+                  - no-new-privileges:true
+
+              voice-worker:
+                image: ${REGISTRY}/${IMAGE_NAME}-voice-agent:latest
+                container_name: vetplatform-voice-worker
+                restart: unless-stopped
+                depends_on:
+                  livekit:
+                    condition: service_healthy
+                environment:
+                  LIVEKIT_URL: ws://livekit:7880
+                  LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?Define LIVEKIT_API_KEY}"
+                  LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?Define LIVEKIT_API_SECRET}"
+                  LIVEKIT_AGENT_NAME: owner-voice-agent
+                  VOICE_INTERNAL_SECRET: "${VOICE_INTERNAL_SECRET:?Define VOICE_INTERNAL_SECRET}"
+                  # Nombre del contenedor de la app en vetplatform_network — ver #4
+                  # en la confirmación del otro dev sobre la red compartida.
+                  VOICE_RAG_URL: http://vetplatform-app:3000/api/internal/voice/rag
+                  VOICE_SESSION_MAX_SECONDS: "600"
+                  VOICE_HEALTH_PORT: "8081"
+                  VOICE_LOG_LEVEL: error
+                  VOICE_STT_PROVIDER: deepgram
+                  VOICE_STT_MODEL: nova-3
+                  VOICE_STT_LANGUAGE: es
+                  DEEPGRAM_API_KEY: "${DEEPGRAM_API_KEY:?Define DEEPGRAM_API_KEY}"
+                  VOICE_LLM_PROVIDER: openai
+                  VOICE_LLM_MODEL: gpt-5.4-mini
+                  OPENAI_API_KEY: "${OPENAI_API_KEY:?Define OPENAI_API_KEY}"
+                  VOICE_TTS_PROVIDER: "${VOICE_TTS_PROVIDER:-cartesia}"
+                  VOICE_TTS_LANGUAGE: es
+                  INWORLD_API_KEY: "${INWORLD_API_KEY:-}"
+                  INWORLD_VOICE_ID: "${INWORLD_VOICE_ID:-}"
+                  VOICE_ASSISTANT_NAME: "${VOICE_ASSISTANT_NAME:-Vera}"
+                  VOICE_BUSINESS_NAME: "${VOICE_BUSINESS_NAME:-VetPlatform}"
+                  VOICE_SCHEDULING_MODE: "${VOICE_SCHEDULING_MODE:-off}"
+                ports:
+                  - "127.0.0.1:8081:8081"
+                networks:
+                  - voice
+                  - vetplatform_network
+                read_only: true
+                tmpfs:
+                  - /tmp:size=128m
+                security_opt:
+                  - no-new-privileges:true
+            EOF
+            fi
+
+            cat << 'EOF' >> docker-compose.yml
+
+            networks:
+              vetplatform_network:
+                external: true
+            EOF
+
+            if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+            cat << 'EOF' >> docker-compose.yml
+              voice:
+                driver: bridge
+            EOF
+            fi
+
+            echo "⬇️ Descargando la imagen más reciente..."
+            docker compose pull web
+
+            if [ -n "$TURN_SECRET" ]; then
+              echo "📡 Configurando servidor Coturn TURN/STUN..."
+              mkdir -p /var/www/vetplatform/services/coturn
+              printf '%s\n' \
+                'listening-port=3478' \
+                'tls-listening-port=5349' \
+                'listening-ip=0.0.0.0' \
+                'no-udp-relay=false' \
+                'no-tcp-relay=false' \
+                'min-port=49160' \
+                'max-port=49200' \
+                'use-auth-secret' \
+                'realm=vetplatform.local' \
+                'no-multicast-peers' \
+                'denied-peer-ip=10.0.0.0-10.255.255.255' \
+                'denied-peer-ip=172.16.0.0-172.31.255.255' \
+                'verbose' \
+                > /var/www/vetplatform/services/coturn/turnserver.conf
+              chmod 600 /var/www/vetplatform/services/coturn/turnserver.conf
+              docker compose pull coturn || echo "⚠️ Fallo al descargar coturn"
+              docker compose up -d coturn || echo "⚠️ Fallo al iniciar coturn"
+            fi
+
+            echo "♻️ Levantando la app principal..."
+            docker compose up -d web
+
+            if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+              echo "🎙️ Descargando y levantando el stack de voz..."
+              docker compose pull voice-redis livekit voice-worker || echo "⚠️ Fallo al descargar imágenes de voz — la app principal no se ve afectada"
+              docker compose up -d voice-redis livekit voice-worker || echo "⚠️ Fallo al levantar el stack de voz — la app principal no se ve afectada"
+            fi
+
+            echo "🧹 Limpiando imágenes antiguas..."
+            docker image prune -f
+
+            # Descontinuar y apagar stack local de Jitsi en favor de WebRTC nativo (Coturn)
+            JITSI_DIR=/var/www/vetplatform/services/jitsi-local
+            if [ -d "$JITSI_DIR" ]; then
+              echo "🛑 Deteniendo y removiendo stack local de Jitsi en el VPS..."
+              (cd "$JITSI_DIR" && docker compose down 2>/dev/null || true)
+            fi
+
+            # Asegurar puertos de WebRTC nativo (Coturn 3478 y 49160-49200, LiveKit 7881/7882) en el firewall UFW
+            if command -v ufw >/dev/null 2>&1; then
+              sudo ufw delete allow 10000/udp 2>/dev/null || true
+              sudo ufw delete allow 4443/tcp 2>/dev/null || true
+              sudo ufw allow 3478/tcp comment 'VetPlatform coturn STUN/TURN TCP' 2>/dev/null || true
+              sudo ufw allow 3478/udp comment 'VetPlatform coturn STUN/TURN UDP' 2>/dev/null || true
+              sudo ufw allow 49160:49200/udp comment 'VetPlatform coturn relay UDP' 2>/dev/null || true
+              if [ "$VOICE_STACK_ENABLED" = "true" ]; then
+                sudo ufw allow 7881/tcp comment 'LiveKit WebRTC TCP' 2>/dev/null || true
+                sudo ufw allow 7882/udp comment 'LiveKit WebRTC UDP' 2>/dev/null || true
+              fi
+            fi
+
+            echo "✅ Deploy completado con éxito"

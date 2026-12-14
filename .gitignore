@@ -1,0 +1,225 @@
+# =============================================================================
+# VetPlatform Platform — Comprehensive .gitignore
+# =============================================================================
+
+# --- Environment Secrets (CRITICAL — nunca subir) ---
+.env*
+!.env.example
+!.env.template
+*.env
+
+# --- Certificates, Private Keys & Credentials ---
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.asc
+*.ca-bundle
+credentials.json
+client_secret*.json
+service-account*.json
+id_rsa*
+id_ed25519*
+
+# --- Mobile (Android / iOS) Keystores & Build Artifacts ---
+*.jks
+*.keystore
+*.pepk
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+local.properties
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/
+ios/App/build/
+ios/App/Pods/
+ios/App/output/
+ios/App/App/public/
+ios/DerivedData/
+ios/xcuserdata/
+ios/capacitor-cordova-ios-plugins/
+
+# --- Node.js / Dependencies ---
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# --- Build Outputs & Caches ---
+/.next/
+/out/
+/build/
+/dist/
+/bin/
+/obj/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# --- Supabase local dev cache ---
+supabase/.temp/
+.supabase/
+supabase/.branches/
+
+# --- IDEs and Editors ---
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.swo
+*~
+
+# --- System Files ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+Icon\r
+
+# --- Logs and Debugging ---
+*.log
+*.log*
+server.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.pid
+*.seed
+*.pid.lock
+
+# --- Binarios y documentos comprimidos ---
+*.docx
+~$*.docx
+~$*.xlsx
+*.xlsx
+*.xlsx#
+*.pptx
+~$*.pptx
+*.zip
+*.tar.gz
+*.tar
+*.gz
+*.rar
+*.7z
+*.dmg
+*.iso
+/*.pdf
+
+# --- LLM / AI / Code Analysis tools ---
+.cursor/
+.claude/
+!.claude/settings.json
+prompts/
+**/prompts/
+*.analysis.md
+*.audit.tmp
+repomix-output*
+repomix-contexts/
+**/repomix-contexts/
+graphify-out/
+**/graphify-out/
+.gga
+
+# --- Archivos de auditoría / handoff autogenerados ---
+audit_report.md
+onboarding_audit_report.md
+onboarding_final_audit.md
+AUDIT_*.md
+audit_*.md
+[aA][uU][dD][iI][tT]*
+!docs/*.md
+!docs/**/*.md
+docs/reports/*.json
+[hH][aA][nN][dD][oO][fF][fF]*
+ORIGINAL_REQUEST.md
+PROJECT.md
+TEST_INFRA.md
+TEST_READY.md
+linting_cleanup.json
+implementation_plan.md
+walkthrough.md
+task.md
+eslint
+vetplatform-platform@*
+
+# --- CLI typos & junk artifacts ---
+-H
+-d
+FETCH_HEAD
+git
+
+# --- Temporary backups y scratch ---
+__backup__/
+backup/
+backups/
+temp/
+tmp/
+*.bak
+*.tmp
+
+# --- Seeds y Migraciones ---
+# Las migraciones versionadas de Supabase SÍ se rastrean (esquema reproducible).
+# Solo se ignoran seeds locales que puedan contener datos/secretos y los
+# scripts de estrés crudos (supabase/tests_raw/ ya ignorado más arriba).
+supabase/seed.local.sql
+supabase/seeds/*.local.sql
+
+# --- Scratch & Agent tool files ---
+scratch/
+**/scratch/
+
+# --- SDD skill registry cache & certs ---
+.atl/
+certificates/
+
+# --- Testing / Playwright / Coverage ---
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.playwright-mcp/
+coverage/
+.nyc_output/
+screenshot-*.png
+
+# --- Archivos de proyecto internos (no código) ---
+bugs/
+**/bugs/
+skills-ai/
+**/skills-ai/
+design_handoff_vetplatform/
+**/design_handoff_vetplatform/
+.mcp.json
+
+# --- Agents & Knowledge Graph ---
+.agents/*
+!.agents/skills/
+!.agents/rules/
+!.agents/workflows/
+!.agents/skills-lock.json
+!.agents/hooks.json
+!.agents/hooks/
+
+# --- Jitsi Local Stack Runtime & Config ---
+services/jitsi-local/config/
+services/jitsi-local/.env*
+!services/jitsi-local/env.example

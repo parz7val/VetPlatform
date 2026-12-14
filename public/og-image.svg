@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="ogGrad" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#21897e"/>
+      <stop offset="100%" stop-color="#3ba99c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#ogGrad)"/>
+  <rect x="520" y="160" width="160" height="160" rx="36" fill="#ffffff" fill-opacity="0.16"/>
+  <path d="M582 192h36v30h30v36h-30v30h-36v-30h-30v-36h30v-30z" fill="#ffffff"/>
+  <text x="600" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="64" font-weight="700" fill="#ffffff">VetPlatform</text>
+  <text x="600" y="460" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="400" fill="#69d1c5">Plataforma de Salud Veterinaria</text>
+  <rect y="606" width="1200" height="24" fill="#7ebce6"/>
+</svg>

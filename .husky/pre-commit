@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+echo "🔍 [pre-commit] Validating Senior Staff Agent Invariants..."
+pnpm vitest run src/test/agent-invariants.test.ts
+
+echo "🔍 [pre-commit] Validating TypeScript Types (tsc --noEmit)..."
+pnpm tsc --noEmit
+
+echo "✅ [pre-commit] All guardrails and type checks passed!"

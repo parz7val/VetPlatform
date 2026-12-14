@@ -1,0 +1,64 @@
+name: Build Mobile App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'ios/**'
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-android:
+    name: Compilar APK de Android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Crear carpeta dummy para assets web
+        # Ya que usamos WebView remoto, solo requerimos una estructura dummy para satisfacer el CLI de Capacitor.
+        # Esto reduce el tiempo de compilación en GitHub de 5 minutos a menos de 1 minuto.
+        run: |
+          mkdir -p out
+          touch out/index.html
+
+      - name: Configurar Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync
+
+      - name: Compilar APK (Debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Subir APK como Artefacto de Descarga
+        uses: actions/upload-artifact@v4
+        with:
+          name: vetplatform-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

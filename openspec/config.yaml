@@ -1,0 +1,51 @@
+schema: spec-driven
+
+context: |
+  Tech stack: Next.js 16.2.6 (App Router) + React 19.2.6, TypeScript 5 (strict), Tailwind 4, Turbopack.
+  Backend: Next.js Route Handlers (src/app/api) + Server Actions (src/app/actions), Supabase
+  (Postgres/Auth/Storage/Realtime) via @supabase/ssr + @supabase/supabase-js. Mobile: Capacitor 8
+  (Android/iOS). Integrations: Stripe, Resend, Anthropic SDK, ioredis, qrcode, chart.js.
+  Testing: Vitest 4 + Testing Library + jsdom configured but currently 0 test files (see testing
+  capabilities). CI: GitHub Actions runs lint + tsc --noEmit + next build only, no test step.
+
+strict_tdd: false
+
+testing:
+  test_command: "npm run test:run"
+  framework: "vitest"
+  unit_layer_available: false
+  integration_layer_available: false
+  e2e_layer_available: false
+  coverage_available: false
+  notes: >
+    Vitest + Testing Library + jsdom are configured (vitest.config.ts, src/test/setup.ts) but
+    there are currently zero *.test.ts(x)/*.spec.ts(x) files under src/. `npm run test:run`
+    (vitest run) exits with code 1 ("No test files found"). A recent merge from main
+    (commits 39dcab2, 05023c5) deleted ~25 unit test files and removed the unit-test step
+    from CI. Strict TDD is NOT viable until test infrastructure/coverage is restored.
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+    - Call out Supabase RLS / auth implications for any owner-vet-admin flow change
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+  design:
+    - Include sequence diagrams for complex flows
+    - Document architecture decisions with rationale
+    - Flag any change touching src/lib/supabase, RLS policies, or auth middleware as high-risk
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+    - Since Strict TDD is disabled, include explicit manual verification steps per task
+  apply:
+    - Follow existing code patterns (see src/lib, src/services, src/components conventions)
+    tdd: false
+    test_command: "npm run test:run"
+  verify:
+    test_command: "npm run test:run"
+    build_command: "npm run build"
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas

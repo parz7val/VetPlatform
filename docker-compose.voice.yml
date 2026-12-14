@@ -1,0 +1,148 @@
+name: petfhans-voice
+
+x-logging: &default-logging
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "50m"
+      max-file: "3"
+
+services:
+  voice-redis:
+    <<: *default-logging
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--protected-mode", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - voice
+    security_opt:
+      - no-new-privileges:true
+
+  livekit:
+    <<: *default-logging
+    image: livekit/livekit-server:v1.13.4
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    restart: unless-stopped
+    depends_on:
+      voice-redis:
+        condition: service_healthy
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?Define LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?Define LIVEKIT_API_SECRET}"
+      NODE_IP: "${LIVEKIT_NODE_IP:-127.0.0.1}"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "${LIVEKIT_RTC_TCP_PORT:-7881}:7881/tcp"
+      - "${LIVEKIT_RTC_UDP_PORT:-7882}:7882/udp"
+      # Local dev only: exposes the raw signaling/WS port so the browser can
+      # connect directly without going through Caddy's TLS. Production should
+      # keep going through Caddy (443) instead.
+      - "127.0.0.1:7880:7880/tcp"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:7880/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - voice
+    security_opt:
+      - no-new-privileges:true
+
+  voice-worker:
+    <<: *default-logging
+    build:
+      context: ./services/voice-agent
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      livekit:
+        condition: service_healthy
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?Define LIVEKIT_API_KEY}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?Define LIVEKIT_API_SECRET}"
+      LIVEKIT_AGENT_NAME: "${LIVEKIT_AGENT_NAME:-owner-voice-agent}"
+      VOICE_INTERNAL_SECRET: "${VOICE_INTERNAL_SECRET:?Define VOICE_INTERNAL_SECRET}"
+      VOICE_RAG_URL: "${VOICE_RAG_URL:-http://host.docker.internal:3000/api/internal/voice/rag}"
+      VOICE_RAG_TIMEOUT_MS: "${VOICE_RAG_TIMEOUT_MS:-4000}"
+      VOICE_RAG_MAX_SOURCES: "${VOICE_RAG_MAX_SOURCES:-5}"
+      VOICE_SESSION_MAX_SECONDS: "${VOICE_SESSION_MAX_SECONDS:-600}"
+      # Identidad de la recepcionista. Cambiarlas rebautiza a la asistente sin tocar código.
+      VOICE_ASSISTANT_NAME: "${VOICE_ASSISTANT_NAME:-Vera}"
+      VOICE_BUSINESS_NAME: "${VOICE_BUSINESS_NAME:-Petfhans}"
+      # `simulated` habilita la herramienta agendarCita, que confirma citas que
+      # NO existen en la base de datos. Sólo para demos: en `off` la asistente
+      # ni siquiera recibe la herramienta.
+      VOICE_SCHEDULING_MODE: "${VOICE_SCHEDULING_MODE:-off}"
+      VOICE_HEALTH_PORT: "8081"
+      VOICE_LOG_LEVEL: "${VOICE_LOG_LEVEL:-error}"
+      VOICE_STT_PROVIDER: "${VOICE_STT_PROVIDER:-deepgram}"
+      VOICE_STT_MODEL: "${VOICE_STT_MODEL:-nova-3}"
+      VOICE_STT_LANGUAGE: "${VOICE_STT_LANGUAGE:-es}"
+      DEEPGRAM_API_KEY: "${DEEPGRAM_API_KEY:?Define DEEPGRAM_API_KEY}"
+      DEEPGRAM_BASE_URL: "${DEEPGRAM_BASE_URL:-https://api.deepgram.com}"
+      VOICE_LLM_PROVIDER: "${VOICE_LLM_PROVIDER:-openai}"
+      VOICE_LLM_MODEL: "${VOICE_LLM_MODEL:-gpt-5.4-mini}"
+      VOICE_LLM_BASE_URL: "${VOICE_LLM_BASE_URL:-https://api.openai.com/v1}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:?Define OPENAI_API_KEY}"
+      VOICE_TTS_PROVIDER: "${VOICE_TTS_PROVIDER:-cartesia}"
+      VOICE_TTS_MODEL: "${VOICE_TTS_MODEL:-}"
+      VOICE_TTS_LANGUAGE: "${VOICE_TTS_LANGUAGE:-es}"
+      VOICE_TTS_VOICE: "${VOICE_TTS_VOICE:-}"
+      CARTESIA_API_KEY: "${CARTESIA_API_KEY:-}"
+      CARTESIA_BASE_URL: "${CARTESIA_BASE_URL:-https://api.cartesia.ai}"
+      INWORLD_API_KEY: "${INWORLD_API_KEY:-}"
+      INWORLD_BASE_URL: "${INWORLD_BASE_URL:-}"
+      INWORLD_WS_URL: "${INWORLD_WS_URL:-}"
+      INWORLD_VOICE_ID: "${INWORLD_VOICE_ID:-}"
+    ports:
+      - "127.0.0.1:${VOICE_HEALTH_HOST_PORT:-8081}:8081"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks:
+      - voice
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      livekit:
+        condition: service_healthy
+    environment:
+      LIVEKIT_DOMAIN: "${LIVEKIT_DOMAIN:-localhost}"
+    volumes:
+      - ./infra/livekit/Caddyfile:/etc/caddy/Caddyfile:ro
+      - voice-caddy-data:/data
+      - voice-caddy-config:/config
+    ports:
+      - "${LIVEKIT_HTTP_PORT:-80}:80/tcp"
+      - "${LIVEKIT_HTTPS_PORT:-443}:443/tcp"
+      - "${LIVEKIT_HTTPS_PORT:-443}:443/udp"
+    healthcheck:
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - voice
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  voice:
+    driver: bridge
+
+volumes:
+  voice-caddy-data:
+  voice-caddy-config:
