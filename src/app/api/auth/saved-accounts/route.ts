@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { checkRateLimit } from '@/lib/redis'
 import { getClientIp } from '@/lib/ip'
@@ -19,6 +20,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ accounts: [] }, { status: 429 })
     }
 
+    // Require an authenticated session and restrict lookup to the caller's own email
+    // so unauthenticated/external actors cannot enumerate users or roles.
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user?.email) {
+      return NextResponse.json({ accounts: [] }, { status: 401 })
+    }
+
     const body = await req.json().catch(() => ({}))
     const emails: unknown = body.emails
 
@@ -26,11 +35,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ accounts: [] })
     }
 
-    // Limit to max 5 emails to prevent enumeration
+    const ownEmail = user.email.trim().toLowerCase()
     const cleanEmails = emails
-      .filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
-      .slice(0, 5)
-      .map(e => e.trim().toLowerCase())
+      .filter((e): e is string => typeof e === 'string' && e.trim().toLowerCase() === ownEmail)
+      .slice(0, 1)
+      .map(() => ownEmail)
 
     if (cleanEmails.length === 0) {
       return NextResponse.json({ accounts: [] })

@@ -46,7 +46,8 @@ export async function proxy(request: NextRequest) {
 
   // ─── 3. L1 PER-IP TOKEN BUCKET: CONTROL POR IP INDIVIDUAL ──────────────────
   const forwardedFor = request.headers.get('x-forwarded-for')
-  const clientIp = request.headers.get('cf-connecting-ip')
+  const cfIp = process.env.TRUST_CF_CONNECTING_IP === 'true' ? request.headers.get('cf-connecting-ip') : null
+  const clientIp = cfIp
     ?? request.headers.get('x-real-ip')
     ?? (forwardedFor ? forwardedFor.split(',').pop()?.trim() : null)
     ?? '127.0.0.1'
@@ -138,7 +139,7 @@ export async function proxy(request: NextRequest) {
 
   // ─── 5. AUTENTICACIÓN SUPABASE SSR ──────────────────────────────────────────
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {

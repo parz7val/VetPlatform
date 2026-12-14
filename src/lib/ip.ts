@@ -12,7 +12,8 @@ export function getClientIp(req: NextRequest): string {
 
   // Fallback seguro si la petición evade src/proxy.ts (ej. localhost)
   const forwardedFor = req.headers.get('x-forwarded-for')
-  return req.headers.get('cf-connecting-ip')
+  const cfIp = process.env.TRUST_CF_CONNECTING_IP === 'true' ? req.headers.get('cf-connecting-ip') : null
+  return cfIp
     ?? req.headers.get('x-real-ip')
     ?? (forwardedFor ? forwardedFor.split(',').pop()?.trim() : null)
     ?? '127.0.0.1'

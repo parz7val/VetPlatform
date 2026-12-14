@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { processOutboxEvents } from '@/services/outbox'
+import { isValidCronBearer } from '@/lib/security/cron-auth'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -15,10 +16,9 @@ export async function GET(req: NextRequest) {
 async function handleOutboxDispatch(req: NextRequest) {
   try {
     const authHeader = req.headers.get('authorization')
-    const cronSecret = process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY
 
-    // Validación de seguridad para llamadas de cron externo o workers
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    // Fail-closed: only accept dedicated CRON_SECRET (never fallback to service_role)
+    if (!isValidCronBearer(authHeader, process.env.CRON_SECRET)) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     }
 
