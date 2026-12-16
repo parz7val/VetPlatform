@@ -7,7 +7,7 @@ describe('Video Provider & Call Library Helpers', () => {
     const apptId = 'c69a712f-9818-444f-94ad-fb5eec3f0099'
     const roomName = getRoomNameFor(apptId)
     expect(roomName).toBe('vetplatform-c69a712f9818444f')
-    expect(roomName).toHaveLength(25) // 'vetplatform-' (9) + 16 chars
+    expect(roomName).toHaveLength(28) // 'vetplatform-' (12) + 16 chars
   })
 
   it('generates matching room name via video-call wrapper', () => {

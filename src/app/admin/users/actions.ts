@@ -31,6 +31,10 @@ export async function deleteUserAccount(targetUserId: string) {
       return { success: false, error: 'No puedes eliminar tu propia cuenta de administrador' }
     }
 
+    if (!targetUserId || !/^[a-zA-Z0-9_-]+$/.test(targetUserId)) {
+      return { success: false, error: 'ID de usuario inválido' }
+    }
+
     const { data: targetProfile } = await adminClient
       .from('profiles')
       .select('role')
@@ -83,6 +87,10 @@ export async function toggleUserTesterStatus(targetUserId: string, isTester: boo
 
     if (profile?.role !== 'superadmin') {
       return { success: false, error: 'Permisos insuficientes' }
+    }
+
+    if (!targetUserId || !/^[a-zA-Z0-9_-]+$/.test(targetUserId)) {
+      return { success: false, error: 'ID de usuario inválido.' }
     }
 
     // 1. Localizar el perfil objetivo por user_id O por id (clave primaria)
@@ -240,7 +248,15 @@ export async function getUserPlanAndAiData(targetUserId: string) {
       return { success: false, error: 'Permisos insuficientes' }
     }
 
+    if (!targetUserId || !/^[a-zA-Z0-9_-]+$/.test(targetUserId)) {
+      return { success: false, error: 'ID de usuario inválido' }
+    }
+
     // Buscar perfil objetivo
+    if (!targetUserId || !/^[a-zA-Z0-9_-]+$/.test(targetUserId)) {
+      return { success: false, error: 'ID de usuario inválido' }
+    }
+
     const { data: targetProfile } = await adminClient
       .from('profiles')
       .select('id, user_id, user_plan_id, full_name, email')
@@ -317,6 +333,10 @@ export async function updateUserPlanAndAiQuota(
 
     if (profile?.role !== 'superadmin') {
       return { success: false, error: 'Permisos insuficientes' }
+    }
+
+    if (!targetUserId || !/^[a-zA-Z0-9_-]+$/.test(targetUserId)) {
+      return { success: false, error: 'ID de usuario inválido' }
     }
 
     const { data: targetProfile } = await adminClient

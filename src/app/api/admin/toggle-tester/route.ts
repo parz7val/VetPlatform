@@ -21,8 +21,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { userId, isTester } = await req.json().catch(() => ({}))
-    if (!userId) {
-      return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 })
+    if (!userId || typeof userId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(userId)) {
+      return NextResponse.json({ error: 'ID de usuario requerido o inválido' }, { status: 400 })
     }
 
     // 1. Localizar perfil objetivo por user_id O por id

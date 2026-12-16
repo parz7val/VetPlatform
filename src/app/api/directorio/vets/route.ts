@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getClientIp } from '@/lib/ip'
-import { extractCoords } from '@/lib/geo'
+import { extractCoords, obfuscateCoords } from '@/lib/geo'
 import { checkRateLimit } from '@/lib/redis'
 import {
 
@@ -137,12 +137,7 @@ export async function GET(req: NextRequest) {
           const distMeters = getDistanceMeters(lat, lng, coords.lat, coords.lng)
           distance = distMeters / 1000
         }
-        const obfuscatedCoords = coords
-          ? {
-              lat: Math.round(coords.lat * 100) / 100,
-              lng: Math.round(coords.lng * 100) / 100,
-            }
-          : null
+        const obfuscatedCoords = obfuscateCoords(coords)
         return {
           ...vet,
           location: obfuscatedCoords,

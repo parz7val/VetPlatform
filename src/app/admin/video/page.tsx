@@ -84,7 +84,18 @@ export default async function AdminVideoPage() {
     redirect('/auth/login')
   }
 
-  const localServerUrl = process.env.JITSI_LOCAL_SERVER_URL || 'https://meet.example.com'
+  const { data: videoSettings } = await admin
+    .from('video_provider_settings')
+    .select('provider, jitsi_server_url')
+    .limit(1)
+    .maybeSingle()
+
+  const activeVideoProvider = videoSettings?.provider || 'webrtc'
+  const localServerUrl =
+    process.env.JITSI_SELF_HOSTED_URL ||
+    process.env.JITSI_LOCAL_SERVER_URL ||
+    videoSettings?.jitsi_server_url ||
+    ''
 
   // Fetch real appointments data, active Redis rooms, active call sessions, and server health concurrently
   const [
@@ -115,7 +126,9 @@ export default async function AdminVideoPage() {
       .select('id, appointment_id, status, started_at, created_at')
       .in('status', ['ringing', 'active'])
       .order('created_at', { ascending: false }),
-    checkServerHealth(localServerUrl),
+    activeVideoProvider === 'jitsi' && localServerUrl
+      ? checkServerHealth(localServerUrl)
+      : Promise.resolve(false),
     getActiveRedisRooms(),
   ])
 
@@ -231,12 +244,17 @@ export default async function AdminVideoPage() {
   ).length
 
   const infraStatus: InfraStatus = {
-    localJitsiUrl: localServerUrl,
+    localJitsiUrl: localServerUrl || 'Deshabilitado (WebRTC activo)',
     isLocalOnline: isLocalHealthy,
     maxCapacity: parseInt(process.env.MAX_LOCAL_JITSI_ROOMS || '150', 10),
     activeLocalCalls: activeRoomsCount,
     jaasReady: !!process.env.JITSI_JAAS_APP_ID,
-    livekitOnline: true,
+    livekitOnline: Boolean(
+      process.env.VOICE_ASSISTANT_ENABLED === 'true' &&
+      process.env.LIVEKIT_URL &&
+      process.env.LIVEKIT_API_KEY &&
+      process.env.LIVEKIT_API_SECRET
+    ),
   }
 
   return (

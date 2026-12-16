@@ -27,8 +27,7 @@ const MENU_SECTIONS = [
     icon: Calendar,
     children: [
       { label: 'Pedir cita', href: '/owner/appointments/book' },
-      { label: 'Mis citas', href: '/owner/appointments' },
-      { label: 'Consentimientos informados', disabled: true }
+      { label: 'Mis citas', href: '/owner/appointments' }
     ]
   },
   {
@@ -36,8 +35,7 @@ const MENU_SECTIONS = [
     title: 'Informes y resultados',
     icon: ClipboardList,
     children: [
-      { label: 'Recetas e informes', action: 'pet-docs' },
-      { label: 'Compartir historia clínica', disabled: true }
+      { label: 'Recetas e informes', action: 'pet-docs' }
     ]
   },
   {
@@ -339,18 +337,6 @@ export default function OwnerTopHeader({ profileId, fullName, avatarUrl, isTeste
                                 {(child as any).icon && React.createElement((child as any).icon, { size: 15, style: { marginRight: 10 } })}
                                 {child.label}
                               </button>
-                            )
-                          }
-                          if ('disabled' in child && child.disabled) {
-                            return (
-                              <span
-                                key={j}
-                                style={{ display: 'flex', alignItems: 'center', color: 'var(--vp-hint)', fontSize: 13, fontWeight: 400, cursor: 'not-allowed' }}
-                              >
-                                {(child as any).icon && React.createElement((child as any).icon, { size: 15, style: { marginRight: 10 } })}
-                                {child.label}
-                                <span style={{ fontSize: 10, marginLeft: 6, background: 'var(--vp-surface)', padding: '2px 6px', borderRadius: 8, color: 'var(--vp-muted)' }}>Próximamente</span>
-                              </span>
                             )
                           }
                           return (

@@ -42,8 +42,7 @@ export async function proxy(request: NextRequest) {
     )
   }
 
-  setTimeout(() => inMemoryShield.releaseConcurrency(), 40)
-
+  try {
   // ─── 3. L1 PER-IP TOKEN BUCKET: CONTROL POR IP INDIVIDUAL ──────────────────
   const forwardedFor = request.headers.get('x-forwarded-for')
   const cfIp = process.env.TRUST_CF_CONNECTING_IP === 'true' ? request.headers.get('cf-connecting-ip') : null
@@ -225,6 +224,9 @@ export async function proxy(request: NextRequest) {
   }
 
   return supabaseResponse
+  } finally {
+    inMemoryShield.releaseConcurrency()
+  }
 }
 
 export default proxy

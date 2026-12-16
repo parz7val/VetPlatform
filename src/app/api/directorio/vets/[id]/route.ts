@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { extractCoords } from '@/lib/geo'
+import { extractCoords, obfuscateCoords } from '@/lib/geo'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,7 @@ export async function GET(
     return NextResponse.json({ error: 'Veterinario no encontrado' }, { status: 404 })
   }
 
-  const coords = extractCoords(vet.location)
+  const coords = obfuscateCoords(extractCoords(vet.location))
 
   return NextResponse.json({
     data: {
