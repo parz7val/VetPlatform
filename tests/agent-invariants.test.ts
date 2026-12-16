@@ -84,7 +84,6 @@ describe('Architectural Invariants & Governance (AGENTS.md)', () => {
       'src/components/owner/calendar/AppointmentDetail.tsx',
       'src/components/owner/dashboard/PetSummaryWidget.tsx',
       'src/components/owner/pets/LaikaPromoCard.tsx',
-      'src/components/owner/pets/PetInfoCard.tsx',
       'src/components/owner/pets/PetVaccinesTracker.tsx',
       'src/components/owner/tabs/PetDocsTab.tsx',
       'src/components/shared/CatalogClient.tsx',

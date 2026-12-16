@@ -3,6 +3,32 @@
 import React from 'react'
 import type { LucideIcon } from 'lucide-react'
 
+export const CLINICAL_FORM_CSS = `
+  .rec-hdr { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
+  .rec-id-grid { display:grid; grid-template-columns:1.4fr 1fr 0.9fr 1fr; gap:16px; margin-bottom:16px; }
+  .rec-vitals-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .rec-state-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+  .rec-systems-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .rec-obs-span { grid-column: span 2; }
+  .rec-diag-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .rec-form-row-card { border: 1px solid var(--vp-border); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; background: #fff; position: relative; }
+  .rec-form-row-header { display: flex; gap: 8px; margin-bottom: 10px; }
+  .rec-form-row-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+  @media (max-width:767px) {
+    .rec-hdr { flex-direction:column; align-items:flex-start; gap:12px; }
+    .rec-hdr button[type="submit"] { width:100%; }
+    .rec-id-grid { grid-template-columns:1fr; }
+    .rec-vitals-grid { grid-template-columns:repeat(2,1fr); }
+    .rec-state-grid { grid-template-columns:1fr; }
+    .rec-systems-grid { grid-template-columns:1fr; }
+    .rec-obs-span { grid-column: span 1; }
+    .rec-diag-grid { grid-template-columns:1fr; }
+  }
+  @media (max-width: 480px) {
+    .rec-form-row-body { grid-template-columns: 1fr; }
+  }
+`
+
 export const recInputClass = 'w-full px-3 py-2.5 rounded-xl border outline-none transition'
 export const recInputStyle = {
   borderColor: 'var(--vp-border)',

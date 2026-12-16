@@ -3,8 +3,8 @@
 import React from 'react'
 import { Pill, Syringe } from 'lucide-react'
 import type { Medication, Vaccine } from '@/types'
-import { ROUTES, VACCINE_SUGGESTIONS, DOSE_TYPES } from '../constants'
-import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './RecordFormShared'
+import { ROUTES, VACCINE_SUGGESTIONS, DOSE_TYPES } from './constants'
+import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './ClinicalFormShared'
 
 interface MedicationsAndVaccinesSectionProps {
   treatment: string
@@ -15,6 +15,7 @@ interface MedicationsAndVaccinesSectionProps {
   onRemoveMed: (i: number) => void
   vaccines: Vaccine[]
   petSpecies?: string | null
+  emptyVaccinesMessage?: string
   onAddVaccine: () => void
   onUpdateVaccine: (i: number, k: keyof Vaccine, v: string) => void
   onRemoveVaccine: (i: number) => void
@@ -29,6 +30,7 @@ export function MedicationsAndVaccinesSection({
   onRemoveMed,
   vaccines,
   petSpecies,
+  emptyVaccinesMessage = 'Ninguna vacuna en esta consulta',
   onAddVaccine,
   onUpdateVaccine,
   onRemoveVaccine,
@@ -141,7 +143,7 @@ export function MedicationsAndVaccinesSection({
         </div>
 
         {vaccines.length === 0 && (
-          <p className="text-xs text-center py-3" style={{ color: 'var(--vp-muted)' }}>Ninguna vacuna en esta consulta</p>
+          <p className="text-xs text-center py-3" style={{ color: 'var(--vp-muted)' }}>{emptyVaccinesMessage}</p>
         )}
 
         {vaccines.map((v, i) => (

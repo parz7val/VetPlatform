@@ -3,8 +3,8 @@
 import React from 'react'
 import { Stethoscope } from 'lucide-react'
 import type { PhysicalExam } from '@/types'
-import { GENERAL_STATES, MUCOUS_OPTIONS, HYDRATION_OPTIONS } from '../constants'
-import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './RecordFormShared'
+import { GENERAL_STATES, MUCOUS_OPTIONS, HYDRATION_OPTIONS } from './constants'
+import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './ClinicalFormShared'
 
 const SYSTEM_FIELDS: Array<[keyof PhysicalExam, string]> = [
   ['cardiovascular', 'Cardiovascular'],

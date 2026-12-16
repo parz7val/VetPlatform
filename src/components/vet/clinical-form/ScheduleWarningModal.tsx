@@ -3,7 +3,7 @@
 import React from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { parseSafeDate, formatDate } from '@/lib/utils/date'
-import { DAY_NAMES, type ClinicSchedule } from '../constants'
+import { DAY_NAMES, type ClinicSchedule } from './constants'
 
 export function ScheduleWarningModal({
   date,
@@ -12,6 +12,10 @@ export function ScheduleWarningModal({
   onCancel,
   onConfirm,
   loading,
+  title = 'Consulta fuera de horario',
+  recordNoun = 'una consulta',
+  scheduleScopeText = ' para tu clínica',
+  closedDayText = 'La clínica no opera este día.',
 }: {
   date: string
   time: string
@@ -19,6 +23,10 @@ export function ScheduleWarningModal({
   onCancel: () => void
   onConfirm: () => void
   loading: boolean
+  title?: string
+  recordNoun?: string
+  scheduleScopeText?: string
+  closedDayText?: string
 }) {
   const cleanDate = (date || '').split('T')[0]
   const parsedDate = parseSafeDate(cleanDate)
@@ -58,10 +66,10 @@ export function ScheduleWarningModal({
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h3 style={{ font: 'var(--vp-text-h3)', color: 'var(--vp-ink)', margin: 0 }}>
-              Consulta fuera de horario
+              {title}
             </h3>
             <p style={{ font: 'var(--vp-text-sm)', color: 'var(--vp-muted)', margin: '4px 0 0' }}>
-              Estás registrando una consulta el <strong style={{ color: 'var(--vp-ink)' }}>{dateLabel}</strong> a las <strong style={{ color: 'var(--vp-ink)' }}>{time}</strong>, que cae fuera del horario configurado para tu clínica.
+              Estás registrando {recordNoun} el <strong style={{ color: 'var(--vp-ink)' }}>{dateLabel}</strong> a las <strong style={{ color: 'var(--vp-ink)' }}>{time}</strong>, que cae fuera del horario configurado{scheduleScopeText}.
             </p>
           </div>
         </div>
@@ -73,7 +81,7 @@ export function ScheduleWarningModal({
             </p>
             {daySchedules.length === 0 ? (
               <p style={{ font: 'var(--vp-text-sm)', color: 'var(--vp-ink)', margin: 0 }}>
-                La clínica no opera este día.
+                {closedDayText}
               </p>
             ) : (
               <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
