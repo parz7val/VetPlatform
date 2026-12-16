@@ -1,92 +1,12 @@
 'use client'
 
 import React, { useState } from 'react'
-import {
-  Sparkles,
-  Plus,
-  X,
-  Loader2,
-  Edit3,
-  CheckCircle2,
-  ChevronUp,
-  ChevronDown,
-} from 'lucide-react'
-import {
-  MED_ROUTES,
-  DOSE_TYPES,
-  BODY_SYSTEM_FIELDS,
-} from '@/lib/consultation-draft/contract'
+import { Sparkles, Loader2, Edit3, CheckCircle2 } from 'lucide-react'
 import type { WidgetInformeProps } from '../types'
-
-const textareaStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '8px 10px',
-  borderRadius: 8,
-  border: '1px solid #e2e8f0',
-  fontSize: 13,
-  color: '#334155',
-  lineHeight: 1.5,
-  resize: 'vertical',
-  outline: 'none',
-  fontFamily: 'inherit',
-}
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#94a3b8',
-  letterSpacing: 0.3,
-  marginBottom: 4,
-  textTransform: 'uppercase',
-}
-
-const VISIT_TYPE_LABELS: Record<string, string> = {
-  consultation: 'Consulta',
-  inmediata: 'Inmediata',
-  surgery: 'Cirugía',
-  followup: 'Seguimiento',
-  vaccination: 'Vacunación',
-  checkup: 'Chequeo',
-}
-
-const BODY_SYSTEM_LABELS: Record<string, string> = {
-  cardiovascular: 'Cardiovascular',
-  respiratory: 'Respiratorio',
-  digestive: 'Digestivo',
-  musculoskeletal: 'Musculoesquelético',
-  skin: 'Piel',
-  lymph_nodes: 'Ganglios linfáticos',
-}
-
-const DOSE_TYPE_LABELS: Record<string, string> = {
-  '1': '1ª Dosis',
-  '2': '2ª Dosis',
-  refuerzo: 'Refuerzo',
-  unica: 'Dosis Única',
-}
-
-function ReadOnlyRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: 10,
-        fontSize: 12,
-        padding: '2px 0',
-      }}
-    >
-      <span style={{ color: '#64748b', fontWeight: 600, flexShrink: 0, maxWidth: '48%', overflowWrap: 'break-word' }}>
-        {label}
-      </span>
-      <span style={{ color: '#1e293b', textAlign: 'right', flex: 1, minWidth: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
-        {value || '—'}
-      </span>
-    </div>
-  )
-}
+import { DRAFT_TEXT_AREAS, informeLabelStyle, informeTextareaStyle } from './informe/informeStyles'
+import { DraftMedicationsEditor } from './informe/DraftMedicationsEditor'
+import { DraftVaccinesEditor } from './informe/DraftVaccinesEditor'
+import { DraftExamSummary } from './informe/DraftExamSummary'
 
 export function WidgetInforme({
   isMobile,
@@ -133,15 +53,7 @@ export function WidgetInforme({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <h3
-            style={{
-              margin: 0,
-              fontSize: 12,
-              fontWeight: 700,
-              color: 'var(--vp-brand)',
-              letterSpacing: 0.5,
-            }}
-          >
+          <h3 style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--vp-brand)', letterSpacing: 0.5 }}>
             3. BORRADOR DE INFORME
           </h3>
           <span
@@ -161,13 +73,7 @@ export function WidgetInforme({
             <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: '#8b5cf6' }}>
               <span
                 className="animate-pulse"
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  background: '#8b5cf6',
-                  display: 'inline-block',
-                }}
+                style={{ width: 6, height: 6, borderRadius: '50%', background: '#8b5cf6', display: 'inline-block' }}
               />
               Actualizando…
             </span>
@@ -194,9 +100,7 @@ export function WidgetInforme({
             <p style={{ margin: 0, fontSize: 13, maxWidth: 260, lineHeight: 1.5 }}>
               Genera un borrador clínico con IA a partir de la transcripción en vivo. Podrás editarlo antes de confirmarlo.
             </p>
-            {draftError && (
-              <p style={{ margin: 0, fontSize: 12, color: '#dc2626', maxWidth: 260 }}>{draftError}</p>
-            )}
+            {draftError && <p style={{ margin: 0, fontSize: 12, color: '#dc2626', maxWidth: 260 }}>{draftError}</p>}
             <button
               onClick={onGenerate}
               disabled={generateDisabled}
@@ -256,370 +160,43 @@ export function WidgetInforme({
               </p>
             )}
             <div>
-              <label style={labelStyle}>Motivo de consulta</label>
+              <label style={informeLabelStyle}>Motivo de consulta</label>
               <input
                 value={draft.reason ?? ''}
                 onChange={(e) => onFieldChange('reason', e.target.value)}
-                style={{ ...textareaStyle, resize: 'none', boxSizing: 'border-box' }}
+                style={{ ...informeTextareaStyle, resize: 'none', boxSizing: 'border-box' }}
                 placeholder="Motivo de la consulta…"
               />
             </div>
-            <div>
-              <label style={labelStyle}>Diagnóstico</label>
-              <textarea
-                rows={2}
-                value={draft.diagnosis ?? ''}
-                onChange={(e) => onFieldChange('diagnosis', e.target.value)}
-                style={{ ...textareaStyle, boxSizing: 'border-box' }}
-                placeholder="Diagnóstico…"
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>Tratamiento</label>
-              <textarea
-                rows={2}
-                value={draft.treatment ?? ''}
-                onChange={(e) => onFieldChange('treatment', e.target.value)}
-                style={{ ...textareaStyle, boxSizing: 'border-box' }}
-                placeholder="Tratamiento…"
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>Pronóstico</label>
-              <textarea
-                rows={2}
-                value={draft.prognosis ?? ''}
-                onChange={(e) => onFieldChange('prognosis', e.target.value)}
-                style={{ ...textareaStyle, boxSizing: 'border-box' }}
-                placeholder="Pronóstico…"
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>Notas</label>
-              <textarea
-                rows={2}
-                value={draft.notes ?? ''}
-                onChange={(e) => onFieldChange('notes', e.target.value)}
-                style={{ ...textareaStyle, boxSizing: 'border-box' }}
-                placeholder="Notas adicionales…"
-              />
-            </div>
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <label style={{ ...labelStyle, marginBottom: 0 }}>Medicación</label>
-                <button
-                  onClick={onAddMed}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--vp-brand)',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <Plus size={12} /> Añadir
-                </button>
+            {DRAFT_TEXT_AREAS.map(({ field, label, placeholder }) => (
+              <div key={field}>
+                <label style={informeLabelStyle}>{label}</label>
+                <textarea
+                  rows={2}
+                  value={draft[field] ?? ''}
+                  onChange={(e) => onFieldChange(field, e.target.value)}
+                  style={{ ...informeTextareaStyle, boxSizing: 'border-box' }}
+                  placeholder={placeholder}
+                />
               </div>
-              {draft.medications.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1' }}>Sin medicación en el borrador.</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {draft.medications.map((med, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        background: '#fafafa',
-                        padding: 10,
-                        borderRadius: 8,
-                        border: '1px solid #f1f5f9',
-                      }}
-                    >
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                        <input
-                          value={med.name}
-                          onChange={(e) => onMedChange(i, 'name', e.target.value)}
-                          placeholder="Nombre del medicamento"
-                          style={{
-                            ...textareaStyle,
-                            flex: 2,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                        <input
-                          value={med.dose}
-                          onChange={(e) => onMedChange(i, 'dose', e.target.value)}
-                          placeholder="Dosis (ej. 1 comp)"
-                          style={{
-                            ...textareaStyle,
-                            flex: 1,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                        <button
-                          onClick={() => onRemoveMed(i)}
-                          title="Eliminar medicamento"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            padding: 4,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <X size={15} />
-                        </button>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                        <select
-                          value={med.route}
-                          onChange={(e) => onMedChange(i, 'route', e.target.value)}
-                          style={{ ...textareaStyle, flex: 1, padding: '6px 8px', minWidth: 0, boxSizing: 'border-box' }}
-                        >
-                          <option value="">Vía —</option>
-                          {MED_ROUTES.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          value={med.frequency}
-                          onChange={(e) => onMedChange(i, 'frequency', e.target.value)}
-                          placeholder="Frecuencia (ej. c/12h)"
-                          style={{
-                            ...textareaStyle,
-                            flex: 1,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                        <input
-                          value={med.duration}
-                          onChange={(e) => onMedChange(i, 'duration', e.target.value)}
-                          placeholder="Duración (ej. 7 días)"
-                          style={{
-                            ...textareaStyle,
-                            flex: 1,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            ))}
 
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <label style={{ ...labelStyle, marginBottom: 0 }}>Vacunas</label>
-                <button
-                  onClick={onAddVaccine}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--vp-brand)',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  <Plus size={12} /> Añadir
-                </button>
-              </div>
-              {draft.vaccines.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1' }}>Sin vacunas en el borrador.</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {draft.vaccines.map((vac, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        background: '#fafafa',
-                        padding: 10,
-                        borderRadius: 8,
-                        border: '1px solid #f1f5f9',
-                      }}
-                    >
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                        <input
-                          value={vac.name}
-                          onChange={(e) => onVaccineChange(i, 'name', e.target.value)}
-                          placeholder="Nombre de la vacuna"
-                          style={{
-                            ...textareaStyle,
-                            flex: 2,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                        <input
-                          value={vac.lot}
-                          onChange={(e) => onVaccineChange(i, 'lot', e.target.value)}
-                          placeholder="Lote"
-                          style={{
-                            ...textareaStyle,
-                            flex: 1,
-                            resize: 'none',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        />
-                        <button
-                          onClick={() => onRemoveVaccine(i)}
-                          title="Eliminar vacuna"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            padding: 4,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <X size={15} />
-                        </button>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <select
-                          value={vac.dose_type}
-                          title="Tipo de dosis"
-                          onChange={(e) => onVaccineChange(i, 'dose_type', e.target.value)}
-                          style={{
-                            ...textareaStyle,
-                            flex: '1 1 110px',
-                            padding: '6px 8px',
-                            minWidth: 0,
-                            boxSizing: 'border-box',
-                          }}
-                        >
-                          <option value="">Tipo dosis —</option>
-                          {DOSE_TYPES.map((dt) => (
-                            <option key={dt} value={dt}>
-                              {DOSE_TYPE_LABELS[dt]}
-                            </option>
-                          ))}
-                        </select>
-                        <div style={{ flex: '1 1 120px', minWidth: 0 }}>
-                          <label style={{ fontSize: 9, color: '#94a3b8', display: 'block', marginBottom: 1 }}>
-                            Vencimiento
-                          </label>
-                          <input
-                            type="date"
-                            title="Fecha de vencimiento"
-                            value={vac.expiration_date}
-                            onChange={(e) => onVaccineChange(i, 'expiration_date', e.target.value)}
-                            style={{
-                              ...textareaStyle,
-                              width: '100%',
-                              padding: '4px 6px',
-                              minWidth: 0,
-                              boxSizing: 'border-box',
-                            }}
-                          />
-                        </div>
-                        <div style={{ flex: '1 1 120px', minWidth: 0 }}>
-                          <label style={{ fontSize: 9, color: '#94a3b8', display: 'block', marginBottom: 1 }}>
-                            Próxima dosis
-                          </label>
-                          <input
-                            type="date"
-                            title="Próxima dosis"
-                            value={vac.next_date}
-                            onChange={(e) => onVaccineChange(i, 'next_date', e.target.value)}
-                            style={{
-                              ...textareaStyle,
-                              width: '100%',
-                              padding: '4px 6px',
-                              minWidth: 0,
-                              boxSizing: 'border-box',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <DraftMedicationsEditor
+              medications={draft.medications}
+              onAdd={onAddMed}
+              onChange={onMedChange}
+              onRemove={onRemoveMed}
+            />
 
-            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 12 }}>
-              <button
-                onClick={() => setShowExam((v) => !v)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: 0,
-                }}
-              >
-                <span style={{ ...labelStyle, marginBottom: 0 }}>Exploración física y otros datos (generado por IA)</span>
-                {showExam ? <ChevronUp size={14} color="#94a3b8" /> : <ChevronDown size={14} color="#94a3b8" />}
-              </button>
-              {showExam && draft && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6,
-                    background: '#fafafa',
-                    padding: 10,
-                    borderRadius: 8,
-                    border: '1px solid #f1f5f9',
-                  }}
-                >
-                  <ReadOnlyRow label="Tipo de visita" value={VISIT_TYPE_LABELS[draft.visit_type] ?? draft.visit_type} />
-                  <ReadOnlyRow label="Próxima visita" value={draft.next_visit ?? ''} />
-                  <div style={{ height: 1, background: '#e2e8f0', margin: '4px 0' }} />
-                  <ReadOnlyRow label="Peso (kg)" value={draft.exam.weight} />
-                  <ReadOnlyRow label="Temperatura (°C)" value={draft.exam.temperature} />
-                  <ReadOnlyRow label="Frec. cardíaca (lpm)" value={draft.exam.heart_rate} />
-                  <ReadOnlyRow label="Frec. respiratoria (rpm)" value={draft.exam.respiratory_rate} />
-                  <ReadOnlyRow label="Estado general" value={draft.exam.general_state} />
-                  <ReadOnlyRow label="Mucosas" value={draft.exam.mucous} />
-                  <ReadOnlyRow label="Hidratación" value={draft.exam.hydration} />
-                  <div style={{ height: 1, background: '#e2e8f0', margin: '4px 0' }} />
-                  {BODY_SYSTEM_FIELDS.map((f) => (
-                    <ReadOnlyRow key={f} label={BODY_SYSTEM_LABELS[f]} value={draft.exam[f]} />
-                  ))}
-                  <ReadOnlyRow label="Otros hallazgos" value={draft.exam.other} />
-                </div>
-              )}
-            </div>
+            <DraftVaccinesEditor
+              vaccines={draft.vaccines}
+              onAdd={onAddVaccine}
+              onChange={onVaccineChange}
+              onRemove={onRemoveVaccine}
+            />
+
+            <DraftExamSummary draft={draft} showExam={showExam} onToggle={() => setShowExam((v) => !v)} />
           </div>
         )}
       </div>
