@@ -49,7 +49,7 @@ export default function StepCompleteProfile({ initialData, onNext, onError }: Pr
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
   }
 
-  // ponytail: signed URL for private bucket, http urls pass through directly
+  // Generate a signed URL for private storage buckets; pass through external HTTP URLs directly
   useEffect(() => {
     let active = true
     if (!avatarStoragePath) { setSignedAvatarUrl(null); return }

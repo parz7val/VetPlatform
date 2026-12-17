@@ -32,7 +32,7 @@ function WizardContent({ initialStep, initialData }: Props) {
   const [wizardData, setWizardData] = useState<Partial<VetOnboardingData>>(initialData)
   const [errorToast, setErrorToast] = useState<string | null>(null)
 
-  // ponytail: deleted blind URL sync to prevent step bypass, local state rules
+  // Local state governs step transitions after mount (avoid blind URL sync that could allow step bypass)
 
   const showError = (msg: string) => {
     setErrorToast(msg)
@@ -50,7 +50,7 @@ function WizardContent({ initialStep, initialData }: Props) {
 
   const handleBack = () => {
     setErrorToast(null)
-    // ponytail: clamp back to initialStep so registered users never reach Step 1
+    // Clamp back navigation to initialStep so registered users never reach Step 1
     const prevStep = Math.max(initialStep, currentStep - 1)
     setCurrentStep(prevStep)
     router.push(`?step=${prevStep}`, { scroll: false })
