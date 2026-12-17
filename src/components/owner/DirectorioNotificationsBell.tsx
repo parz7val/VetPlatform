@@ -12,6 +12,7 @@ import { useAccessRequests, AccessRequest } from '@/hooks/useAccessRequests'
 import { getCurrentProfileIdAction } from '@/app/actions/auth'
 import ConsentModal from './ConsentModal'
 import { NOTIFICATION_TYPES } from '@/lib/notifications/constants'
+import { isSafeInternalPath } from '@/lib/security/url-safety'
 
 // ─── Íconos y colores por tipo de notificación ────────────────────────────────
 
@@ -67,13 +68,7 @@ function getNotifStyle(type: string): NotifStyle {
 
 /** Valida que action_url sea una ruta relativa interna antes de navegar. */
 function isSafeInternalUrl(url: string | null): url is string {
-  if (!url) return false
-  try {
-    // Las URLs relativas comienzan con / pero no con // (que podría ser externa)
-    return url.startsWith('/') && !url.startsWith('//')
-  } catch {
-    return false
-  }
+  return isSafeInternalPath(url)
 }
 
 export default function DirectorioNotificationsBell({ profileId: initialProfileId }: { profileId?: string }) {

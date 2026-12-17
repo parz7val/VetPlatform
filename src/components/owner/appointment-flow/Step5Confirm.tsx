@@ -2,6 +2,7 @@
 import { AppointmentFlowState } from '@/types/appointment-flow'
 import { validateReadyToSubmit } from '@/lib/appointments/flow-validator'
 import { VpSelect, type VpSelectOption } from '@/components/shared/VpSelect'
+import { getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
 
 const REASON_OPTIONS: VpSelectOption[] = [
   { value: 'Consulta general / Chequeo de rutina', label: 'Consulta general / Chequeo de rutina' },
@@ -42,8 +43,8 @@ export default function Step5Confirm({ state, update, onSuccess }: Props) {
       body: JSON.stringify({
         pet_id:           state.selectedPetId!,
         vet_id:           state.selectedVet?.id ?? null,
-        appointment_date: state.selectedDate ?? now.toISOString().split('T')[0],
-        appointment_time: state.selectedTime ?? `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
+        appointment_date: state.selectedDate ?? getLocalDateString(now, 'Europe/Madrid'),
+        appointment_time: state.selectedTime ?? getLocalTimeString(now, 'Europe/Madrid'),
         appointment_type: state.appointmentType!,
         modality:         state.modality!,
         reason:           state.reason,

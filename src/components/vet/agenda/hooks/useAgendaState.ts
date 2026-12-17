@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { AgendaAppointment, AgendaView, PatientDetail } from '../types'
 import { todayIso } from '../utils'
+import { addDaysToDateString, getDayOfWeek } from '@/lib/utils/time'
 
 /** Maps AgendaAppointment → PatientDetail for the side panel */
 export function toPatientDetail(appt: AgendaAppointment): PatientDetail {
@@ -111,20 +112,12 @@ export function useAgendaState(
 
   // 2. Week View filtering (Monday to Sunday around currentDate)
   const weekDays = useMemo(() => {
-    if (!currentDate) return []
-    const base = new Date(currentDate + 'T12:00:00')
-    if (isNaN(base.getTime())) return []
-    const dayOfWeek = base.getDay() // 0 = Sun, 1 = Mon, etc.
+    const dayOfWeek = getDayOfWeek(currentDate)
+    if (dayOfWeek === null) return []
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
-    const monday = new Date(base.getTime() + diffToMonday * 86400000)
+    const monday = addDaysToDateString(currentDate, diffToMonday)
 
-    return Array.from({ length: 7 }).map((_, i) => {
-      const d = new Date(monday.getTime() + i * 86400000)
-      const ry = d.getFullYear()
-      const rm = String(d.getMonth() + 1).padStart(2, '0')
-      const rd = String(d.getDate()).padStart(2, '0')
-      return `${ry}-${rm}-${rd}`
-    })
+    return Array.from({ length: 7 }, (_, i) => addDaysToDateString(monday, i))
   }, [currentDate])
 
   const weekAppointments = useMemo(() => {
@@ -133,14 +126,13 @@ export function useAgendaState(
 
   // 3. Month View filtering
   const monthCells = useMemo(() => {
-    if (!currentDate) return []
-    const baseDate = new Date(currentDate + 'T12:00:00')
-    if (isNaN(baseDate.getTime())) return []
-    const year = baseDate.getFullYear()
-    const month = baseDate.getMonth()
+    if (!currentDate || getDayOfWeek(currentDate) === null) return []
+    const [yearStr, monthStr] = currentDate.split('-')
+    const year = Number(yearStr)
+    const monthIndex = Number(monthStr) - 1
 
-    const firstDayOfWeek = new Date(year, month, 1).getDay()
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
+    const firstDayOfWeek = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay()
+    const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate()
 
     const cells: (string | null)[] = []
     for (let i = 0; i < firstDayOfWeek; i++) {
@@ -148,30 +140,21 @@ export function useAgendaState(
     }
     for (let d = 1; d <= daysInMonth; d++) {
       const padDay = String(d).padStart(2, '0')
-      const padMonth = String(month + 1).padStart(2, '0')
-      cells.push(`${year}-${padMonth}-${padDay}`)
+      cells.push(`${yearStr}-${monthStr}-${padDay}`)
     }
     return cells
   }, [currentDate])
 
   const monthAppointments = useMemo(() => {
-    if (!currentDate) return []
-    const baseDate = new Date(currentDate + 'T12:00:00')
-    if (isNaN(baseDate.getTime())) return []
-    const year = baseDate.getFullYear()
-    const month = String(baseDate.getMonth() + 1).padStart(2, '0')
-    const prefix = `${year}-${month}`
+    if (!currentDate || getDayOfWeek(currentDate) === null) return []
+    const prefix = currentDate.slice(0, 7)
     return applyFilter(appointments.filter((a) => a.date.startsWith(prefix)))
   }, [appointments, currentDate, applyFilter])
 
   // 4. Metrics for summary panel
   const unfilteredMonthAppointments = useMemo(() => {
-    if (!currentDate) return []
-    const baseDate = new Date(currentDate + 'T12:00:00')
-    if (isNaN(baseDate.getTime())) return []
-    const year = baseDate.getFullYear()
-    const month = String(baseDate.getMonth() + 1).padStart(2, '0')
-    const prefix = `${year}-${month}`
+    if (!currentDate || getDayOfWeek(currentDate) === null) return []
+    const prefix = currentDate.slice(0, 7)
     return appointments.filter((a) => a.date.startsWith(prefix))
   }, [appointments, currentDate])
 

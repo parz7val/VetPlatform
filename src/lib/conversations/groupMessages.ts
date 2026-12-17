@@ -55,14 +55,17 @@ export function groupMessages<M extends GroupableMessage>(
     const onSameDay  = lastDay?.date === dateLabel
 
     const isMine     = msg.sender_profile_id === myProfileId
+    const isSystem   = isSystemMessage(msg.body)
     const lastBurst  = onSameDay ? lastDay.bursts[lastDay.bursts.length - 1] : undefined
     const lastMsg    = lastBurst?.messages[lastBurst.messages.length - 1]
     const sameSender = lastBurst?.senderId === msg.sender_profile_id
-    const closeInTime = lastMsg
-      ? new Date(msg.created_at).getTime() - new Date(lastMsg.created_at).getTime() < BURST_GAP_MS
-      : false
+    const sameKind   = lastBurst?.isSystem === isSystem
+    const diffMs     = lastMsg
+      ? new Date(msg.created_at).getTime() - new Date(lastMsg.created_at).getTime()
+      : NaN
+    const closeInTime = Number.isFinite(diffMs) && diffMs >= 0 && diffMs < BURST_GAP_MS
 
-    if (onSameDay && lastBurst && sameSender && closeInTime) {
+    if (onSameDay && lastBurst && sameSender && sameKind && closeInTime) {
       const updatedBurst: Burst<M> = { ...lastBurst, messages: [...lastBurst.messages, msg] }
       const updatedDay:   DayGroup<M> = {
         ...lastDay,
@@ -76,7 +79,7 @@ export function groupMessages<M extends GroupableMessage>(
       senderId:   msg.sender_profile_id,
       senderName: msg.profiles?.full_name ?? null,
       isMine,
-      isSystem:   isSystemMessage(msg.body),
+      isSystem,
       messages:   [msg],
     }
 

@@ -10,6 +10,7 @@
 import type { VaccineRows } from '@/types'
 import type { VitalRecord } from '@/components/vet/pets/VitalsCharts'
 import { formatDate as formatUtilDate, parseSafeDate } from '@/lib/utils/date'
+import { addDaysToDateString, getLocalDateString } from '@/lib/utils/time'
 
 // Format Helper
 export const formatDate = (dateStr: string) => {
@@ -175,15 +176,19 @@ export function generateDynamicAlerts(
         if (durationMatch) {
           const days = parseInt(durationMatch[1])
           const createdDate = new Date(p.created_at)
-          createdDate.setDate(createdDate.getDate() + days)
-          const diffTime = createdDate.getTime() - nowTime
+          const endDateMs = createdDate.getTime() + days * 24 * 60 * 60 * 1000
+          const diffTime = endDateMs - nowTime
           const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
           if (daysRemaining > 0 && daysRemaining <= 7) {
+            const endDateStr = addDaysToDateString(
+              getLocalDateString(createdDate, 'Europe/Madrid'),
+              days
+            )
             alerts.push({
               id: `rx-ending-${p.id}-${m.name}`,
               type: 'prescription',
               title: `Finaliza pronto: ${m.name}`,
-              date: formatDate(createdDate.toISOString().split('T')[0]),
+              date: formatDate(endDateStr),
               severity: 'warning',
               icon: 'activity'
             })

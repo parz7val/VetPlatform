@@ -6,6 +6,7 @@ import { ArrowLeft, Printer, FileCheck, Loader2, FilePlus } from 'lucide-react'
 import { ClinicalReportDocument, type ClinicalReportData, type ClinicalAddendum } from '@/components/vet/informes'
 import ReportShareClient from '@/components/vet/pets/ReportShareClient'
 import AddendumModal from './components/AddendumModal'
+import { formatDate } from '@/lib/utils/date'
 
 interface ReportDetailClientProps {
   report: any
@@ -77,15 +78,21 @@ export default function ReportDetailClient({
   const antecedents: string[] = []
   if (r.notes) antecedents.push(r.notes)
 
-  const formattedDate = (() => {
-    try {
-      const dateStr = r.visit_date?.includes('T') ? r.visit_date : `${r.visit_date}T12:00:00`
-      return new Date(dateStr).toLocaleDateString('es-ES', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit',
-      })
-    } catch { return r.visit_date }
-  })()
+  const formattedDate = r.visit_date?.includes('T')
+    ? formatDate(
+        r.visit_date,
+        {
+          customOptions: {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          },
+        },
+        r.visit_date
+      )
+    : formatDate(r.visit_date, 'short', r.visit_date ?? '')
 
   const mappedAddenda: ClinicalAddendum[] = (addendaList ?? []).map((add: any) => ({
     id: add.id,

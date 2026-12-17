@@ -3,6 +3,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { Search, Plus, Stethoscope, Activity, FileText, Syringe, CheckCircle, ArrowRight } from 'lucide-react'
+import { formatDate } from '@/lib/utils/date'
 
 const visitTypeTheme: Record<string, { label: string; color: string; bg: string; icon: any }> = {
   consultation: { label: 'Consulta', color: '#3ba99c', bg: 'var(--vp-coral-soft)', icon: Stethoscope },
@@ -82,7 +83,7 @@ export default function PetMedicalHistoryTab({
                           {vt.label}
                         </span>
                         <span className="text-[10px] font-bold text-slate-400">
-                          {new Date(r.visit_date + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                          {formatDate(r.visit_date, 'full', '—')}
                         </span>
                       </div>
                       <h4 className="text-sm font-bold text-slate-800 leading-snug">{r.reason}</h4>

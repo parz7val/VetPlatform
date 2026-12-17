@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js'
+import { getLocalDateString } from '@/lib/utils/time'
 
 export interface VaccineInput {
   pet_id: string
@@ -42,7 +43,7 @@ export async function registerOwnerVaccine(
     return null
   }
 
-  const appDate = input.application_date?.trim() || new Date().toISOString().split('T')[0]
+  const appDate = input.application_date?.trim() || getLocalDateString(new Date(), 'Europe/Madrid')
   const notesParts = [
     '[DECLARACION_TUTOR]',
     input.notes?.trim() || null,

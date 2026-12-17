@@ -26,4 +26,19 @@ describe('Dashboard Queries Service — Pure Analytics Tests', () => {
     expect(billing.sparklineData).toHaveLength(12)
     expect(billing.sparklineData.every((val) => val === 0)).toBe(true)
   })
+
+  it('classifies month-boundary invoices using Europe/Madrid clinic time rather than UTC', () => {
+    // 2026-09-30T22:30:00Z is 2026-10-01 00:30 in Europe/Madrid (CEST, UTC+2)
+    const madridOctFirst = new Date('2026-09-30T22:30:00Z')
+    const paidInvoices = [
+      { total: 10000, created_at: '2026-09-30T22:15:00Z' }, // Oct 1 00:15 Madrid -> current month (Oct)
+      { total: 5000, created_at: '2026-09-15T12:00:00Z' },  // Sept 15 Madrid -> previous month (Sept)
+    ]
+
+    const billing = calculateDashboardBilling(paidInvoices, madridOctFirst)
+
+    expect(billing.sparklineData[11]).toBe(10000)
+    expect(billing.sparklineData[10]).toBe(5000)
+    expect(billing.percentChange).toBe(100)
+  })
 })

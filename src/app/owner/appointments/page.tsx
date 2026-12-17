@@ -20,7 +20,7 @@ type AppointmentRow = {
   notes:               string | null
   cancellation_reason: string | null
   created_at:          string | null
-  pets:                { name: string; species: string; assigned_vet_id: string | null } | null
+  pets:                { name: string; species: string; assigned_vet_id: string | null; owner_id?: string | null } | null
   vet_profile?:        { full_name: string; gender?: string | null } | null
   duration?:           number | null
   pet_id:              string | null
@@ -95,7 +95,7 @@ export default async function OwnerAppointmentsPage({
         id, appointment_date, appointment_time, status,
         is_virtual, reason, modality, appointment_type,
         notes, cancellation_reason, created_at, vet_id, duration, pet_id,
-        pets(name, species, assigned_vet_id)
+        pets(name, species, assigned_vet_id, owner_id)
       `)
       .eq('owner_id', profile.id)
       .order('appointment_date', { ascending: false })
@@ -127,7 +127,9 @@ export default async function OwnerAppointmentsPage({
   }
 
   const vetIdsFromAppts = ((rows ?? []) as any[]).map(r => r.vet_id).filter(Boolean)
-  const vetIdsFromPets = ((rows ?? []) as any[]).map(r => r.pets?.assigned_vet_id).filter(Boolean)
+  const vetIdsFromPets = ((rows ?? []) as any[])
+    .map(r => (r.pets?.owner_id === profile.id ? r.pets?.assigned_vet_id : null))
+    .filter(Boolean)
   const vetIds = [...new Set([...vetIdsFromAppts, ...vetIdsFromPets])] as string[]
   
   const vetProfiles = new Map<string, { full_name: string; gender?: string | null }>()
@@ -147,10 +149,12 @@ export default async function OwnerAppointmentsPage({
   const now = new Date()
 
   const appointments: OwnerCalendarAppointment[] = ((rows ?? []) as unknown as AppointmentRow[]).map((r: any) => {
-    const resolvedVetId = r.vet_id || r.pets?.assigned_vet_id
+    const ownedPet = r.pets?.owner_id === profile.id ? r.pets : null
+    const resolvedVetId = r.vet_id || ownedPet?.assigned_vet_id
     const dynamicStatus = classifyForOwner(r, now)
     return {
       ...r,
+      pets: ownedPet ? { name: ownedPet.name, species: ownedPet.species, assigned_vet_id: ownedPet.assigned_vet_id } : null,
       clinics: null,
       conversationId: conversationByAppt.get(r.id) ?? null,
       vet_profile: resolvedVetId && vetProfiles.has(resolvedVetId) ? { full_name: (vetProfiles.get(resolvedVetId) as any).full_name, gender: (vetProfiles.get(resolvedVetId) as any).gender } : null,

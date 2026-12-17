@@ -6,6 +6,7 @@ import TelemedicineMonitorClient, { VirtualSessionItem, InfraStatus } from './Te
 import { redis } from '@/lib/redis'
 import https from 'https'
 import http from 'http'
+import { formatDate, formatTime } from '@/lib/utils/date'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Telemedicina · Admin VetPlatform' }
@@ -232,8 +233,8 @@ export default async function AdminVideoPage() {
       vetJoined: vetIn,
       ownerJoined: ownerIn,
       provider,
-      date: new Date(a.appointment_date || a.created_at).toLocaleDateString('es-ES'),
-      time: a.appointment_time || (a.created_at ? new Date(a.created_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '10:00'),
+      date: formatDate(a.appointment_date || a.created_at, 'short'),
+      time: a.appointment_time || (a.created_at ? formatTime(a.created_at, { timeZone: 'Europe/Madrid' }) : '10:00'),
       durationMinutes,
       createdAt: a.created_at,
     }

@@ -5,6 +5,7 @@ import { PawPrint, Calendar, Cpu, Scale, User, Edit3 } from 'lucide-react'
 import type { Pet } from '@/types'
 import { PET_SPECIES_LABELS, getAge } from './petInfoStyles'
 import { PetAvatarPicker } from './PetAvatarPicker'
+import { formatDate } from '@/lib/utils/date'
 
 interface PetReadViewProps {
   pet: Pet
@@ -78,7 +79,7 @@ export function PetReadView({
           </div>
           <span className="pet-info-value">
             {pet.birth_date
-              ? new Date(pet.birth_date + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+              ? formatDate(pet.birth_date, { customOptions: { day: 'numeric', month: 'short' } }, '—')
               : '—'}
           </span>
         </div>

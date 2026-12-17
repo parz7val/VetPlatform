@@ -4,14 +4,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { z } from 'zod'
 
 
-import { timeToMinutes, getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
+import { timeToMinutes, getLocalDateString, getLocalTimeString, getDayOfWeek } from '@/lib/utils/time'
 import { parseSafeDate } from '@/lib/utils/date'
 
 const querySchema = z.object({
   vetId: z.string().uuid('vetId debe ser un UUID válido'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date debe tener el formato YYYY-MM-DD').refine((val) => {
-    const d = new Date(val)
-    return !isNaN(d.getTime()) && val === d.toISOString().split('T')[0]
+    return parseSafeDate(val) !== null
   }, 'Fecha inexistente o inválida')
 })
 
@@ -43,11 +42,10 @@ export async function GET(req: NextRequest) {
   const clinicTimeZone = (vetProfile as any)?.timezone || 'Europe/Madrid'
 
 
-  const dateObj = parseSafeDate(validatedDate)
-  if (!dateObj) {
+  const dayOfWeek = getDayOfWeek(validatedDate)
+  if (dayOfWeek === null) {
     return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 })
   }
-  const dayOfWeek = dateObj.getDay()
 
   const { data: schedules } = await admin
     .from('clinic_schedules')

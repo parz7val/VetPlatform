@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { NOTIFICATION_TYPES } from '@/lib/notifications/constants'
 import { formatDateTime } from '@/lib/utils/date'
+import { isSafeInternalPath } from '@/lib/security/url-safety'
 
 type Props = {
   profileId: string
@@ -143,7 +144,7 @@ export default function NotificationsHistoryClient({ profileId }: Props) {
     if (!notif.is_read) {
       await handleMarkAsRead(notif.id)
     }
-    if (notif.action_url && notif.action_url.startsWith('/') && !notif.action_url.startsWith('//')) {
+    if (isSafeInternalPath(notif.action_url)) {
       router.push(notif.action_url)
     }
   }

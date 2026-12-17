@@ -8,7 +8,8 @@ import BackLink from '@/components/shared/BackLink'
 import { fetchPendingAppointments } from '@/lib/appointments/pending-queries'
 import PendingRejectButton from '@/components/vet/PendingRejectButton'
 import PetAvatar from '@/components/shared/PetAvatar'
-import { timeToMinutes, getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
+import { timeToMinutes, getDayOfWeek, getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
+import { formatDate } from '@/lib/utils/date'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,8 +28,8 @@ function scheduleStatus(
   schedules: Schedule[]
 ): 'in' | 'out' | 'no-schedule' {
   if (!date || !time) return 'no-schedule'
-  const cleanDate = date.split('T')[0]
-  const dayOfWeek = new Date(cleanDate + 'T12:00:00').getDay()
+  const dayOfWeek = getDayOfWeek(date)
+  if (dayOfWeek === null) return 'no-schedule'
   const active    = schedules.filter(s => s.is_active && s.day_of_week === dayOfWeek)
   if (active.length === 0) return 'no-schedule'
   const tMinutes = timeToMinutes(time)
@@ -196,11 +197,13 @@ export default async function PendingAppointmentsPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {enriched.map(appt => {
             const cleanDate = (appt.appointment_date || '').split('T')[0]
-            const dateObj = cleanDate ? new Date(`${cleanDate}T12:00:00`) : null
-            const dayLabel = dateObj && !isNaN(dateObj.getTime()) ? DAY_NAMES[dateObj.getDay()] : '—'
-            const dateLabel = dateObj && !isNaN(dateObj.getTime())
-              ? dateObj.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })
-              : '—'
+            const dayOfWeek = getDayOfWeek(cleanDate)
+            const dayLabel = dayOfWeek !== null ? DAY_NAMES[dayOfWeek] : '—'
+            const dateLabel = formatDate(
+              cleanDate,
+              { customOptions: { day: '2-digit', month: 'short' } },
+              '—'
+            )
             const timeLabel = (appt.appointment_time || '').slice(0, 5) || 'Por definir'
 
             return (

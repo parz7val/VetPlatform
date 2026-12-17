@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { callAIProvider, resolveDynamicAiConfig, type AIMessage, type Provider } from '@/lib/ai-provider'
 import { recordAiUsage, getUserAiQuotaAndUsage } from '@/services/ai/ai-usage.service'
 import { analyzeOpticalQuality } from '@/lib/optical-quality-detector'
+import { getLocalDateString } from '@/lib/utils/time'
 
 export type UnifiedDocumentType =
   | 'consultation_report'
@@ -500,7 +501,7 @@ Extrae de manera rigurosa todos los campos solicitados en formato JSON estricto.
   }
 
   const title = (parsedJson.title || 'Documento Clínico').slice(0, 150)
-  const issuedAt = parsedJson.issued_at || new Date().toISOString().split('T')[0]
+  const issuedAt = parsedJson.issued_at || getLocalDateString(new Date(), 'Europe/Madrid')
   const clinicName = (parsedJson.clinic_name || null)?.slice(0, 150) ?? null
   const ocrText = parsedJson.ocr_extracted_text || reply.slice(0, 20000)
   const confidence = typeof parsedJson.confidence_score === 'number' ? parsedJson.confidence_score : 0.9

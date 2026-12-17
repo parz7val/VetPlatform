@@ -1,4 +1,5 @@
 import type { AgendaAppointment } from '@/components/vet/agenda/types'
+import { getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
 
 export interface RawAppointmentRow {
   id: string
@@ -29,9 +30,12 @@ export function mapAppointmentToAgenda(r: RawAppointmentRow): AgendaAppointment 
   let startTime = (r.appointment_time || '00:00').slice(0, 5)
   if (r.appointment_type === 'inmediata' && (!apptDate || apptDate <= '2000-01-01')) {
     if (r.created_at) {
-      apptDate = r.created_at.split('T')[0]
-      if (startTime === '00:00') {
-        startTime = new Date(r.created_at).toTimeString().slice(0, 5)
+      const createdDate = new Date(r.created_at)
+      if (!isNaN(createdDate.getTime())) {
+        apptDate = getLocalDateString(createdDate, 'Europe/Madrid')
+        if (startTime === '00:00') {
+          startTime = getLocalTimeString(createdDate, 'Europe/Madrid')
+        }
       }
     }
   }

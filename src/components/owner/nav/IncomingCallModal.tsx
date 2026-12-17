@@ -2,6 +2,7 @@ import React from 'react'
 import { Video, User, Calendar, Clock, PhoneOff } from 'lucide-react'
 import PetSpeciesSVG from '@/components/shared/PetSpeciesSVG'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
 
 interface IncomingCallModalProps {
   incomingCallAppt: any
@@ -140,7 +141,7 @@ export default function IncomingCallModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--vp-ink, #1c1c1e)' }}>
               <Calendar size={13} style={{ color: 'var(--vp-muted, #8e8e93)' }} />
-              <span>{incomingCallAppt.appointment_date ? new Date(`${incomingCallAppt.appointment_date.split('T')[0]}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''}</span>
+              <span>{formatDate(incomingCallAppt.appointment_date ? String(incomingCallAppt.appointment_date).split('T')[0] : null, 'full')}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--vp-ink, #1c1c1e)' }}>
               <Clock size={13} style={{ color: 'var(--vp-muted, #8e8e93)' }} />

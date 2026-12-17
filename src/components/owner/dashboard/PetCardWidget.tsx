@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { DashboardPet } from './PetSummaryWidget'
 import { ChevronRight, ChevronDown, ChevronUp, PawPrint } from 'lucide-react'
 import PetSpeciesSVG from '@/components/shared/PetSpeciesSVG'
+import { formatDate } from '@/lib/utils/date'
 
 const CakeIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -45,11 +46,11 @@ export default function PetCardWidget({ pet }: { pet: DashboardPet }) {
   const router = useRouter()
   const [isExpanded, setIsExpanded] = useState(false)
 
-  let birthDisplay = '—'
-  if (pet.birth_date) {
-    const d = new Date(pet.birth_date)
-    birthDisplay = d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
-  }
+  const birthDisplay = formatDate(
+    pet.birth_date,
+    { customOptions: { day: '2-digit', month: 'short', year: 'numeric' } },
+    '—'
+  )
 
   const handleCardClick = () => {
     router.push(`/owner/pets/${pet.id}`)

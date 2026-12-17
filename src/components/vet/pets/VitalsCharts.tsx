@@ -1,6 +1,8 @@
 'use client'
 
 import React, { useEffect, useRef } from 'react'
+import { formatDate, parseSafeDate } from '@/lib/utils/date'
+import { addDaysToDateString, getLocalDateString } from '@/lib/utils/time'
 import {
   Chart,
   LineController,
@@ -51,22 +53,23 @@ export default function VitalsCharts({ vitals, daysLimit }: VitalsChartsProps) {
 
   // Filter vitals by time range
   const filteredVitals = React.useMemo(() => {
-    const sorted = [...vitals].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    const sorted = [...vitals].sort((a, b) => {
+      const ta = parseSafeDate(a.date)?.getTime() ?? 0
+      const tb = parseSafeDate(b.date)?.getTime() ?? 0
+      return ta - tb
+    })
     if (daysLimit === 0) return sorted
-    const cutoffDate = new Date()
-    cutoffDate.setDate(cutoffDate.getDate() - daysLimit)
-    return sorted.filter(v => new Date(v.date) >= cutoffDate)
+    const cutoffDateStr = addDaysToDateString(
+      getLocalDateString(new Date(), 'Europe/Madrid'),
+      -daysLimit
+    )
+    return sorted.filter(v => (v.date || '').split('T')[0] >= cutoffDateStr)
   }, [vitals, daysLimit])
 
   const chartData = React.useMemo(() => {
-    const labels = filteredVitals.map(v => {
-      try {
-        const d = new Date(v.date + 'T12:00:00')
-        return d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })
-      } catch {
-        return v.date
-      }
-    })
+    const labels = filteredVitals.map(v =>
+      formatDate(v.date, { customOptions: { day: '2-digit', month: 'short' } }, v.date)
+    )
 
     return {
       labels,

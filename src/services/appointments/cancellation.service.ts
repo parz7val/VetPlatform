@@ -83,7 +83,7 @@ export async function cancelAppointment(apptId: string, reason?: string) {
 
     const cancelReason = reason?.trim() || (isOwner ? 'Cancelada por el tutor' : 'Cancelada por el veterinario')
 
-    const { error: updateApptErr } = await admin
+    const { data: cancelledAppt, error: updateApptErr } = await admin
       .from('appointments')
       .update({
         status: 'cancelled',
@@ -91,8 +91,12 @@ export async function cancelAppointment(apptId: string, reason?: string) {
         updated_at: new Date().toISOString(),
       })
       .eq('id', apptId)
+      .in('status', ['pending', 'confirmed'])
+      .select('id')
+      .maybeSingle()
 
     if (updateApptErr) return { success: false, error: updateApptErr.message }
+    if (!cancelledAppt) return { success: false, error: 'La cita ya no se puede cancelar' }
 
     // Penalización reputacional si el veterinario cancela una cita CONFIRMADA
     if (isVet && appt.status === 'confirmed') {

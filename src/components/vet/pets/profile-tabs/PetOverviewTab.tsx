@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import type { PetWithOwner } from '@/types'
 import { formatDate } from '@/lib/pet-profile/vitals-calculator'
+import { formatDate as formatUtilDate, parseSafeDate } from '@/lib/utils/date'
+import { addDaysToDateString, getLocalDateString } from '@/lib/utils/time'
 import { getPrescriptionExpiryDate } from '@/lib/prescriptions'
 import FluidImageViewer, { FluidImageItem } from '@/components/shared/FluidImageViewer'
 
@@ -85,9 +87,9 @@ export default function PetOverviewTab({
             <div className="absolute left-[29px] top-6 bottom-6 w-[2px] bg-slate-100" />
             {records.slice(0, 4).map((r) => {
               const vt = (r.visit_type && visitTypeTheme[r.visit_type]) || { label: 'Consulta', color: '#64748b', bg: '#f8fafc', icon: Stethoscope }
-              const date = new Date(r.visit_date + 'T12:00:00')
-              const day = String(date.getDate()).padStart(2, '0')
-              const month = date.toLocaleDateString('es-ES', { month: 'short' }).toUpperCase().slice(0, 3)
+              const date = parseSafeDate(r.visit_date)
+              const day = date ? String(date.getDate()).padStart(2, '0') : '--'
+              const month = date ? formatUtilDate(date, { customOptions: { month: 'short' } }).toUpperCase().slice(0, 3) : '---'
 
               return (
                 <div key={r.id} className="relative mb-6 last:mb-0 pl-16 group flex items-start justify-between gap-4">
@@ -209,12 +211,14 @@ export default function PetOverviewTab({
                 const durationMatch = m.duration?.match(/(\d+)\s*d/i)
                 let endText = m.duration ? `Hasta ${m.duration}` : ''
                 const isIndefinite = m.duration?.toLowerCase().includes('indefinido')
-                
-                if (durationMatch) {
+                const rawCreated = typeof m.createdAt === 'string' ? m.createdAt.trim() : ''
+                const startDateStr = /^\d{4}-\d{2}-\d{2}$/.test(rawCreated)
+                  ? rawCreated
+                  : (rawCreated ? (getLocalDateString(new Date(rawCreated), 'Europe/Madrid') || rawCreated.split('T')[0]) : '')
+
+                if (durationMatch && startDateStr) {
                   const days = parseInt(durationMatch[1])
-                  const createdDate = new Date(m.createdAt)
-                  createdDate.setDate(createdDate.getDate() + days)
-                  endText = `Hasta ${formatDate(createdDate.toISOString().split('T')[0])}`
+                  endText = `Hasta ${formatDate(addDaysToDateString(startDateStr, days))}`
                 }
 
                 return (
@@ -224,7 +228,7 @@ export default function PetOverviewTab({
                       <p className="text-[9px] text-slate-400 mt-0.5">{m.dose} {m.frequency}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-[8px] font-bold text-slate-550">Desde {formatDate(m.createdAt.split('T')[0])}</p>
+                      <p className="text-[8px] font-bold text-slate-550">Desde {formatDate(startDateStr)}</p>
                       {isIndefinite ? (
                         <p className="text-[8px] text-emerald-600 font-bold mt-0.5 bg-emerald-50 px-1 rounded inline-block">Indefinido</p>
                       ) : (

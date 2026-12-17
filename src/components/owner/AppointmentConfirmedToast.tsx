@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { CheckCircle, MessageSquare, Video, X, Calendar, Clock } from 'lucide-react'
 import type { ConfirmedAppointment } from '@/types/notifications'
+import { formatDate } from '@/lib/utils/date'
 import {
   APPOINTMENT_CONFIRMATION_POLL_MS,
   APPOINTMENT_CONFIRMATION_MAX_BACKOFF_MS,
@@ -239,13 +240,11 @@ export default function AppointmentConfirmedToast() {
 
   if (!current) return null
 
-  const dateLabel = (() => {
-    try {
-      return new Date(current.appointmentDate + 'T12:00:00').toLocaleDateString('es-ES', {
-        weekday: 'long', day: 'numeric', month: 'long',
-      })
-    } catch { return current.appointmentDate }
-  })()
+  const dateLabel = formatDate(
+    current.appointmentDate,
+    { customOptions: { weekday: 'long', day: 'numeric', month: 'long' } },
+    current.appointmentDate
+  )
 
   return (
     <>

@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
 import { getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
 
 export interface RawScheduleRow {
@@ -31,23 +32,31 @@ export function calculateDashboardBilling(
   paidInvoices: { total: number | string; created_at: string }[],
   now = new Date()
 ) {
-  const currentMonthNum = now.getMonth()
-  const currentYearNum = now.getFullYear()
+  const madridToday = getLocalDateString(now, 'Europe/Madrid')
+  const [currentYearNum, currentMonth1Based] = madridToday.split('-').map(Number)
+  const currentMonthNum = currentMonth1Based - 1
+
+  const getInvoiceYearMonth = (createdAt: string) => {
+    const localDate = getLocalDateString(new Date(createdAt), 'Europe/Madrid')
+    if (!localDate) return { y: -1, m: -1 }
+    const [y, m1] = localDate.split('-').map(Number)
+    return { y, m: m1 - 1 }
+  }
 
   const currentMonthInvoices = paidInvoices.filter((inv) => {
-    const d = new Date(inv.created_at)
-    return d.getMonth() === currentMonthNum && d.getFullYear() === currentYearNum
+    const { y, m } = getInvoiceYearMonth(inv.created_at)
+    return m === currentMonthNum && y === currentYearNum
   })
   const currentMonthTotal = currentMonthInvoices.reduce((sum, inv) => sum + Number(inv.total), 0)
 
   // Comparative calculations with previous month
-  const lastMonth = new Date(currentYearNum, currentMonthNum - 1, 1)
-  const lm = lastMonth.getMonth()
-  const ly = lastMonth.getFullYear()
+  const lastMonth = new Date(Date.UTC(currentYearNum, currentMonthNum - 1, 1))
+  const lm = lastMonth.getUTCMonth()
+  const ly = lastMonth.getUTCFullYear()
 
   const lastMonthInvoices = paidInvoices.filter((inv) => {
-    const d = new Date(inv.created_at)
-    return d.getMonth() === lm && d.getFullYear() === ly
+    const { y, m } = getInvoiceYearMonth(inv.created_at)
+    return m === lm && y === ly
   })
   const lastMonthTotal = lastMonthInvoices.reduce((sum, inv) => sum + Number(inv.total), 0)
 
@@ -60,13 +69,13 @@ export function calculateDashboardBilling(
 
   // Calculate 12-month Sparkline Data
   const sparklineData = Array.from({ length: 12 }, (_, i) => {
-    const targetMonth = new Date(currentYearNum, currentMonthNum - (11 - i), 1)
-    const m = targetMonth.getMonth()
-    const y = targetMonth.getFullYear()
+    const targetMonth = new Date(Date.UTC(currentYearNum, currentMonthNum - (11 - i), 1))
+    const m = targetMonth.getUTCMonth()
+    const y = targetMonth.getUTCFullYear()
 
     const monthInvoices = paidInvoices.filter((inv) => {
-      const d = new Date(inv.created_at)
-      return d.getMonth() === m && d.getFullYear() === y
+      const { y: iy, m: im } = getInvoiceYearMonth(inv.created_at)
+      return im === m && iy === y
     })
 
     return monthInvoices.reduce((sum, inv) => sum + Number(inv.total), 0)
@@ -74,7 +83,7 @@ export function calculateDashboardBilling(
 
   // Format amount
   const formattedAmount = formatCurrency(currentMonthTotal)
-  const currentMonthLabel = now.toLocaleDateString('es-ES', { month: 'long' })
+  const currentMonthLabel = formatDate(now, { customOptions: { month: 'long' }, timeZone: 'Europe/Madrid' })
 
   return {
     month: currentMonthLabel,

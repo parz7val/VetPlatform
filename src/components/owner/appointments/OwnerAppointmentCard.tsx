@@ -5,6 +5,7 @@ import { Building2, ChevronRight } from 'lucide-react'
 import type { OwnerCalendarAppointment } from '@/lib/appointments/owner-calendar'
 import { getAppointmentVisualStyle } from '@/lib/appointments/visual-style'
 import { formatTimeRange } from './appointmentsLayoutStyles'
+import { formatDate } from '@/lib/utils/date'
 
 interface OwnerAppointmentCardProps {
   appointment: OwnerCalendarAppointment
@@ -19,11 +20,11 @@ export function OwnerAppointmentCard({
 }: OwnerAppointmentCardProps) {
   const isVirtual = a.is_virtual || a.modality === 'videollamada'
   const isCancelled = a.status === 'cancelled'
-  const d = new Date(`${a.appointment_date}T${a.appointment_time}`)
-  const dateText =
-    variant === 'upcoming'
-      ? d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-      : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+  const dateText = formatDate(
+    a.appointment_date,
+    variant === 'upcoming' ? 'full' : 'long',
+    a.appointment_date
+  )
   const timeRange = formatTimeRange(a.appointment_time, a.duration)
   const durationLabel = a.duration ? ` (${a.duration} min)` : ' (30 min)'
   const visual = getAppointmentVisualStyle(a, now)

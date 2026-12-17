@@ -53,9 +53,9 @@ export type CalendarCell = {
  *  (`day=null`) so the grid can render an empty box for them — same
  *  pattern as Google Calendar's monthly view. */
 export function buildMonthGrid(year: number, month: number, todayISO: string): CalendarCell[] {
-  const first        = new Date(year, month, 1)
-  const lastDay      = new Date(year, month + 1, 0).getDate()
-  const firstWeekday = (first.getDay() + 6) % 7   // 0..6 Mon..Sun
+  const first        = new Date(Date.UTC(year, month, 1))
+  const lastDay      = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const firstWeekday = (first.getUTCDay() + 6) % 7   // 0..6 Mon..Sun
   const cells: CalendarCell[] = []
 
   for (let i = 0; i < firstWeekday; i++) {
