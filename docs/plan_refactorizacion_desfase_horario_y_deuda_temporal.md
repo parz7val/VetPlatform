@@ -1,6 +1,15 @@
 # Plan de Refactorizacion Temporal: Evidencia de Bugs, Malas Practicas y Matriz de Correccion
 
-Este documento establece el diagnostico empirico, la evidencia en codigo de vulnerabilidades por desfase horario (*timezone skew*) y la hoja de ruta secuencial para su refactorizacion medida en Petfhans Platform.
+**Estado de Ejecucion:** CERRADO (17 de Diciembre de 2026) — Todas las fases (1 a 4) han sido implementadas y verificadas en codigo.
+
+Este documento registra el diagnostico empirico historico, la evidencia previa de vulnerabilidades por desfase horario (*timezone skew*) y la hoja de ruta ejecutada para su refactorizacion en VetPlatform (Petfhans Platform).
+
+> **Verificacion empirica actual:**
+> - **Fase 1:** Resuelta (`active-call/route.ts`, `useVetIncomingCall.ts`, `useOwnerIncomingCall.ts` usan `getLocalDateString(..., 'Europe/Madrid')`). 0 ocurrencias de `.toISOString().split('T')[0]` en `src/`.
+> - **Fase 2:** Resuelta (`owner-classify.ts` usa `isAppointmentPastOrFuture`; `owner-calendar.ts` usa `Date.UTC` y estado precalculado en servidor; `vet/(protected)/dashboard/page.tsx` usa `getLocalDateString` + `Date.UTC`).
+> - **Fase 3:** Resuelta (`appointments/immediate/route.ts`, `creation.service.ts` y `appointments-reconciliation.ts` usan `getLocalDateString` / `getLocalTimeString`).
+> - **Fase 4:** Resuelta (0 concatenaciones `+ 'T12:00'` en componentes/servicios, 0 llamadas directas a `.toLocaleDateString(...)` fuera de `src/lib/utils/date.ts`, y `src/components/vet/agenda/utils.ts` delega en `@/lib/utils/date` y `@/lib/utils/time`).
+> - **Anti-Patron 6:** 0 ocurrencias de `v_appt_timestamp` en `supabase/migrations/`.
 
 ---
 
@@ -380,14 +389,13 @@ Para certificar la eliminacion definitiva de desfases horarios, cada fase debe v
 
 ```bash
 # 1. Pruebas hermeticas de utilidades de fecha y zona horaria
-npx vitest run src/lib/utils/__tests__/date.test.ts
+npx vitest run src/lib/utils/__tests__/date.test.ts src/lib/utils/__tests__/time.test.ts
 
 # 2. Pruebas de integracion de llamadas entrantes y salas WebRTC
-npx vitest run src/hooks/__tests__/useOwnerIncomingCall.test.ts
+npx vitest run src/hooks/__tests__/useOwnerIncomingCall.test.ts src/hooks/__tests__/useVetIncomingCall.test.ts
 
 # 3. Pruebas de reglas e invariantes arquitecturales
-npx vitest run src/test/agent-invariants.test.ts
-npx vitest run tests/agent-invariants.test.ts
+npx vitest run src/test/agent-invariants.test.ts tests/agent-invariants.test.ts
 
 # 4. Verificacion de tipos estaticos
 npx tsc --noEmit
