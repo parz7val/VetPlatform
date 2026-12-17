@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { streamAIProvider } from '@/lib/ai-provider'
+import { callAIProvider, streamAIProvider, supportsStreaming } from '@/lib/ai-provider'
 import { generateAndPersistDraft, isMissingTable, type TranscriptEntryFallback } from '@/lib/consultation-draft/generate'
 import { authorizeVet, isAuthError } from '../route'
 import { checkAiRateLimit } from '@/lib/cache/aiRateLimiter'
@@ -91,13 +91,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       try {
         const result = await generateAndPersistDraft({
           admin, appointmentId, profileId, fallbackEntries,
-          generate: (apiKey, model, messages, temperature, maxTokens, options) =>
-            streamAIProvider(
+          generate: async (apiKey, model, messages, temperature, maxTokens, options) => {
+            if (!supportsStreaming(apiKey, model)) {
+              const res = await callAIProvider(apiKey, model, messages, temperature, maxTokens, options)
+              sendFrame({ delta: res.reply })
+              return res
+            }
+            return streamAIProvider(
               apiKey, model, messages, temperature, maxTokens,
               (fullText) => sendFrame({ delta: fullText }),
               options,
               req.signal,
-            ),
+            )
+          },
         })
 
         if (!result.ok) {

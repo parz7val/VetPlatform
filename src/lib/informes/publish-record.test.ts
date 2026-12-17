@@ -315,8 +315,71 @@ describe('publishRecord', () => {
       profile: mockProfile,
     })
 
-     expect(result.ok).toBe(true)
+    expect(result.ok).toBe(true)
     expect(result.alreadyPublished).toBe(true)
     expect(result.record).toEqual(reloadedPublished)
+  })
+
+  it('strips non-allowlisted immutable/ownership keys from contentPatch (SEC-11)', async () => {
+    const existingDraft = {
+      id: mockRecordId,
+      vet_id: mockProfile.id,
+      pet_id: mockPetId,
+      is_published: false,
+      visit_date: '2026-09-04',
+      medications: [],
+    }
+
+    const updateSpy = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        not: vi.fn().mockReturnValue({
+          select: vi.fn().mockResolvedValue({ data: [{ ...existingDraft, is_published: true }], error: null }),
+        }),
+      }),
+    })
+
+    const mockAdmin = {
+      from: vi.fn((table: string) => {
+        if (table === 'medical_records') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: existingDraft, error: null }),
+              }),
+            }),
+            update: updateSpy,
+          }
+        }
+        if (table === 'pets') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: { owner_id: mockOwnerId, name: 'Toby' }, error: null }),
+              }),
+            }),
+          }
+        }
+        return {}
+      }),
+    }
+
+    const result = await publishRecord({
+      admin: mockAdmin as any,
+      recordId: mockRecordId,
+      profile: mockProfile,
+      contentPatch: {
+        notes: 'Observación válida',
+        pet_id: 'hijacked-pet-id',
+        vet_id: 'hijacked-vet-id',
+        id: 'hijacked-id',
+      },
+    })
+
+    expect(result.ok).toBe(true)
+    const updatePayload = updateSpy.mock.calls[0][0]
+    expect(updatePayload.notes).toBe('Observación válida')
+    expect(updatePayload.pet_id).toBeUndefined()
+    expect(updatePayload.vet_id).toBeUndefined()
+    expect(updatePayload.id).toBeUndefined()
   })
 })

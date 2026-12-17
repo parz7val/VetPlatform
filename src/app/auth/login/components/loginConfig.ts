@@ -1,3 +1,5 @@
+import { isSafeInternalPath } from '@/lib/security/url-safety'
+
 export const ROLE_REDIRECTS: Record<string, string> = {
   superadmin:   '/admin',
   admin:        '/admin',
@@ -30,8 +32,7 @@ export function getRoleLabel(role: string | null | undefined): string {
 }
 
 export function safeNext(next: string | null): string | null {
-  if (!next) return null
-  if (next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/auth')) return next
+  if (isSafeInternalPath(next) && !next.startsWith('/auth')) return next
   return null
 }
 

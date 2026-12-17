@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { ensureProfile } from '@/lib/ensure-profile'
+import { isSafeInternalPath } from '@/lib/security/url-safety'
 
 export async function GET(req: NextRequest) {
   const { searchParams, origin } = req.nextUrl
@@ -9,7 +10,7 @@ export async function GET(req: NextRequest) {
   const next = searchParams.get('next') ?? '/owner/dashboard'
 
   // Validate next is a safe relative path
-  const safeDest = next.startsWith('/') && !next.startsWith('//') ? next : '/owner/dashboard'
+  const safeDest = isSafeInternalPath(next) ? next : '/owner/dashboard'
 
   if (code) {
     const cookieStore = await cookies()

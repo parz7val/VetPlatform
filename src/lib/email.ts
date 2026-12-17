@@ -1,5 +1,8 @@
 import { Resend } from 'resend'
 import { formatDate } from '@/lib/utils/date'
+import { escapeHtml, sanitizeEmailHref } from '@/lib/security/url-safety'
+
+const stripHeaderNewlines = (val: string) => val.replace(/[\r\n]+/g, ' ').trim()
 
 const FROM = process.env.EMAIL_FROM ?? 'VetPlatform <onboarding@resend.dev>'
 const SUPPORT_TO = process.env.SUPPORT_EMAIL ?? 'soporte@example.com'
@@ -70,9 +73,17 @@ export async function sendInvitationEmail({
     
   }
 
-  const subject = petName
-    ? `${clinicName} te invita a ver el perfil de ${petName} 🐾`
-    : `${clinicName} te invita a unirte como ${roleLabel[role] ?? role}`
+  const safeClinicName = escapeHtml(clinicName)
+  const safePetName = petName ? escapeHtml(petName) : ''
+  const safePinCode = escapeHtml(pinCode)
+  const safeInviteHref = sanitizeEmailHref(inviteLink)
+  const safeInviteText = escapeHtml(inviteLink)
+
+  const subject = stripHeaderNewlines(
+    petName
+      ? `${clinicName} te invita a ver el perfil de ${petName} 🐾`
+      : `${clinicName} te invita a unirte como ${roleLabel[role] ?? role}`
+  )
 
   const html = `
 <!DOCTYPE html>
@@ -109,9 +120,9 @@ export async function sendInvitationEmail({
       </div>
 
       <h1>¡Te han invitado a VetPlatform!</h1>
-      <p><strong>${clinicName}</strong> te ha enviado una invitación para acceder a la plataforma veterinaria.</p>
+      <p><strong>${safeClinicName}</strong> te ha enviado una invitación para acceder a la plataforma veterinaria.</p>
 
-      ${petName ? `<span class="pet-badge">🐾 ${petName}</span>` : ''}
+      ${safePetName ? `<span class="pet-badge">🐾 ${safePetName}</span>` : ''}
 
       <p>Con tu acceso podrás:</p>
       <ul style="color:#555; font-size:15px; line-height:2;">
@@ -127,16 +138,16 @@ export async function sendInvitationEmail({
       </ul>
 
       <div class="pin-box">
-        <span class="pin">${pinCode}</span>
+        <span class="pin">${safePinCode}</span>
         <p class="pin-label">Código de acceso · necesitarás este código al abrir el enlace</p>
       </div>
 
-      <a href="${inviteLink}" class="btn">Aceptar invitación →</a>
+      <a href="${safeInviteHref}" class="btn">Aceptar invitación →</a>
 
       <hr class="divider">
 
       <p style="font-size:13px; color:#888;">Si el botón no funciona, copia este link:</p>
-      <div class="link-box">${inviteLink}</div>
+      <div class="link-box">${safeInviteText}</div>
 
       <p style="font-size:12px; color:#aaa;">
         Este link expira el ${formatDate(expiresAt, 'long') || 'próximamente'}.
@@ -164,7 +175,8 @@ export async function sendOtpEmail({
   name: string
   code: string
 }) {
-  const firstName = name ? name.split(' ')[0] : 'Hola'
+  const firstName = escapeHtml(name ? name.split(' ')[0] : 'Hola')
+  const safeCode = escapeHtml(code)
 
   const html = `
 <!DOCTYPE html>
@@ -199,7 +211,7 @@ export async function sendOtpEmail({
       <p>Usa este código para verificar tu cuenta. Es válido por <strong>15 minutos</strong>.</p>
 
       <div class="code-box">
-        <span class="code">${code}</span>
+        <span class="code">${safeCode}</span>
         <p class="code-label">Código de verificación · válido 15 min</p>
       </div>
 
@@ -245,6 +257,12 @@ export async function sendSupportRequestEmail({
   const typeLabel = type === 'clinic_creation'
     ? 'Solicitud de creación de clínica'
     : 'Consulta general'
+  const safeFromName = escapeHtml(fromName)
+  const safeFromEmail = escapeHtml(fromEmail)
+  const safeContactPhone = contactPhone ? escapeHtml(contactPhone) : ''
+  const safeClinicName = clinicName ? escapeHtml(clinicName) : ''
+  const safeSubject = escapeHtml(subject)
+  const safeMessage = escapeHtml(message)
 
   const html = `
 <!DOCTYPE html>
@@ -257,16 +275,16 @@ export async function sendSupportRequestEmail({
 
     <div style="background:#fff0f0;border-radius:12px;padding:16px 18px;margin-bottom:20px;">
       <p style="margin:0;font-size:13px;color:#666;">De</p>
-      <p style="margin:2px 0 0;font-size:15px;color:#1a1a1a;font-weight:600;">${fromName}</p>
-      <p style="margin:2px 0 0;font-size:13px;color:#666;">${fromEmail}${contactPhone ? ` · ${contactPhone}` : ''}</p>
-      ${clinicName ? `<p style="margin:8px 0 0;font-size:13px;color:#666;">Clínica propuesta: <strong>${clinicName}</strong></p>` : ''}
+      <p style="margin:2px 0 0;font-size:15px;color:#1a1a1a;font-weight:600;">${safeFromName}</p>
+      <p style="margin:2px 0 0;font-size:13px;color:#666;">${safeFromEmail}${safeContactPhone ? ` · ${safeContactPhone}` : ''}</p>
+      ${safeClinicName ? `<p style="margin:8px 0 0;font-size:13px;color:#666;">Clínica propuesta: <strong>${safeClinicName}</strong></p>` : ''}
     </div>
 
     <p style="font-size:13px;color:#888;margin:0 0 4px;">Asunto</p>
-    <p style="font-size:15px;color:#1a1a1a;font-weight:600;margin:0 0 16px;">${subject}</p>
+    <p style="font-size:15px;color:#1a1a1a;font-weight:600;margin:0 0 16px;">${safeSubject}</p>
 
     <p style="font-size:13px;color:#888;margin:0 0 4px;">Mensaje</p>
-    <p style="font-size:14px;color:#333;line-height:1.6;margin:0;white-space:pre-wrap;">${message}</p>
+    <p style="font-size:14px;color:#333;line-height:1.6;margin:0;white-space:pre-wrap;">${safeMessage}</p>
 
     <hr style="border:none;border-top:1px solid #ebebeb;margin:24px 0;">
     <p style="font-size:12px;color:#aaa;margin:0;">Revisa esta solicitud en el panel de admin.</p>
@@ -278,7 +296,7 @@ export async function sendSupportRequestEmail({
     from: FROM,
     to: SUPPORT_TO,
     replyTo: fromEmail,
-    subject: `[Soporte] ${typeLabel}: ${subject}`,
+    subject: stripHeaderNewlines(`[Soporte] ${typeLabel}: ${subject}`),
     html,
   })
 }
@@ -295,7 +313,7 @@ export async function sendSupportRequestConfirmationEmail({
   name: string
   type: 'clinic_creation' | 'general'
 }) {
-  const firstName = name ? name.split(' ')[0] : 'Hola'
+  const firstName = escapeHtml(name ? name.split(' ')[0] : 'Hola')
   const isClinic = type === 'clinic_creation'
 
   const html = `
@@ -355,11 +373,17 @@ export async function sendNewMessageToOwnerEmail({
   preview: string
   threadUrl: string
 }) {
-  const firstName = ownerName.split(' ')[0]
+  const firstName = escapeHtml(ownerName ? ownerName.split(' ')[0] : 'Hola')
+  const safeClinicName = escapeHtml(clinicName)
+  const safeSubject = escapeHtml(subject)
+  const safePetName = petName ? escapeHtml(petName) : ''
+  const safePreview = escapeHtml(preview)
+  const safeThreadHref = sanitizeEmailHref(threadUrl)
+
   return resend().emails.send({
     from: FROM,
     to,
-    subject: `${clinicName} te envió un mensaje`,
+    subject: stripHeaderNewlines(`${clinicName} te envió un mensaje`),
     html: `
 <!DOCTYPE html>
 <html lang="es">
@@ -380,9 +404,9 @@ export async function sendNewMessageToOwnerEmail({
   <div class="card">
     <div style="text-align:center;margin-bottom:24px;font-size:36px;">💬</div>
     <h1>Hola ${firstName}, tienes un mensaje nuevo</h1>
-    <p><strong>${clinicName}</strong> respondió en el hilo <em>"${subject}"</em>${petName ? ` sobre <strong>${petName}</strong>` : ''}.</p>
-    <div class="preview">${preview}${preview.length >= 200 ? '…' : ''}</div>
-    <a href="${threadUrl}" class="btn">Ver mensaje →</a>
+    <p><strong>${safeClinicName}</strong> respondió en el hilo <em>"${safeSubject}"</em>${safePetName ? ` sobre <strong>${safePetName}</strong>` : ''}.</p>
+    <div class="preview">${safePreview}${preview.length >= 200 ? '…' : ''}</div>
+    <a href="${safeThreadHref}" class="btn">Ver mensaje →</a>
     <p style="font-size:12px;color:#aaa;text-align:center;">VetPlatform · Plataforma veterinaria</p>
   </div>
   <div class="footer">© ${new Date().getFullYear()} VetPlatform</div>
@@ -412,10 +436,17 @@ export async function sendNewMessageToClinicEmail({
   preview: string
   threadUrl: string
 }) {
+  const safeOwnerName = escapeHtml(ownerName || 'Tutor')
+  const safeClinicName = escapeHtml(clinicName)
+  const safeSubject = escapeHtml(subject)
+  const safePetName = petName ? escapeHtml(petName) : ''
+  const safePreview = escapeHtml(preview)
+  const safeThreadHref = sanitizeEmailHref(threadUrl)
+
   return resend().emails.send({
     from: FROM,
     to,
-    subject: `${ownerName} te envió un mensaje`,
+    subject: stripHeaderNewlines(`${ownerName || 'Tutor'} te envió un mensaje`),
     html: `
 <!DOCTYPE html>
 <html lang="es">
@@ -435,10 +466,10 @@ export async function sendNewMessageToClinicEmail({
 <div class="wrap">
   <div class="card">
     <div style="text-align:center;margin-bottom:24px;font-size:36px;">💬</div>
-    <h1>Mensaje nuevo en ${clinicName}</h1>
-    <p><strong>${ownerName}</strong> envió un mensaje en el hilo <em>"${subject}"</em>${petName ? ` sobre <strong>${petName}</strong>` : ''}.</p>
-    <div class="preview">${preview}${preview.length >= 200 ? '…' : ''}</div>
-    <a href="${threadUrl}" class="btn">Ver mensaje →</a>
+    <h1>Mensaje nuevo en ${safeClinicName}</h1>
+    <p><strong>${safeOwnerName}</strong> envió un mensaje en el hilo <em>"${safeSubject}"</em>${safePetName ? ` sobre <strong>${safePetName}</strong>` : ''}.</p>
+    <div class="preview">${safePreview}${preview.length >= 200 ? '…' : ''}</div>
+    <a href="${safeThreadHref}" class="btn">Ver mensaje →</a>
     <p style="font-size:12px;color:#aaa;text-align:center;">VetPlatform · Plataforma veterinaria</p>
   </div>
   <div class="footer">© ${new Date().getFullYear()} VetPlatform</div>
@@ -459,10 +490,14 @@ export async function sendWelcomeEmail({
   clinicName: string
   loginUrl: string
 }) {
+  const safeName = escapeHtml(name || 'Hola')
+  const safeClinicName = escapeHtml(clinicName)
+  const safeLoginHref = sanitizeEmailHref(loginUrl)
+
   return resend().emails.send({
     from: FROM,
     to,
-    subject: `¡Bienvenido/a a ${clinicName}! 🐾`,
+    subject: stripHeaderNewlines(`¡Bienvenido/a a ${clinicName}! 🐾`),
     html: `
 <!DOCTYPE html>
 <html lang="es">
@@ -481,9 +516,9 @@ export async function sendWelcomeEmail({
   <div class="wrapper">
     <div class="card">
       <div style="text-align:center; margin-bottom:24px; font-size:40px;">🎉</div>
-      <h1>¡Hola ${name}!</h1>
-      <p>Ya eres parte de <strong>${clinicName}</strong> en VetPlatform. Tu cuenta está lista.</p>
-      <a href="${loginUrl}" class="btn">Ir a mi cuenta →</a>
+      <h1>¡Hola ${safeName}!</h1>
+      <p>Ya eres parte de <strong>${safeClinicName}</strong> en VetPlatform. Tu cuenta está lista.</p>
+      <a href="${safeLoginHref}" class="btn">Ir a mi cuenta →</a>
       <p style="font-size:13px; color:#aaa;">Si no esperabas este email, ignóralo.</p>
     </div>
   </div>
@@ -495,10 +530,14 @@ export async function sendWelcomeEmail({
 export async function sendRemovedFromClinicEmail({
   to, ownerName, clinicName,
 }: { to: string; ownerName: string; clinicName: string }) {
+  const safeOwnerName = escapeHtml(ownerName || 'Hola')
+  const safeClinicName = escapeHtml(clinicName)
+  const directoryHref = sanitizeEmailHref(`${process.env.NEXT_PUBLIC_APP_URL ?? 'https://example.com'}/directorio`)
+
   return resend().emails.send({
     from: FROM,
     to,
-    subject: `Tu vinculación con ${clinicName} ha finalizado`,
+    subject: stripHeaderNewlines(`Tu vinculación con ${clinicName} ha finalizado`),
     html: `
 <!DOCTYPE html>
 <html lang="es">
@@ -506,13 +545,13 @@ export async function sendRemovedFromClinicEmail({
 <body style="margin:0;background:#f7f6f4;font-family:'Helvetica Neue',Arial,sans-serif;padding:40px 20px;">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #ebebeb;padding:36px;">
     <div style="text-align:center;margin-bottom:24px;font-size:36px;">🐾</div>
-    <h1 style="font-size:20px;color:#1a1a1a;margin:0 0 12px;">Hola ${ownerName},</h1>
+    <h1 style="font-size:20px;color:#1a1a1a;margin:0 0 12px;">Hola ${safeOwnerName},</h1>
     <p style="font-size:15px;color:#555;line-height:1.6;margin:0 0 16px;">
-      Tu vinculación con <strong>${clinicName}</strong> ha finalizado.
+      Tu vinculación con <strong>${safeClinicName}</strong> ha finalizado.
       Tus datos y el historial de tus mascotas permanecen seguros en VetPlatform.
     </p>
     <p style="font-size:15px;color:#555;line-height:1.6;margin:0 0 16px;">
-      Puedes encontrar otras clínicas en el <a href="${process.env.NEXT_PUBLIC_APP_URL ?? 'https://example.com'}/directorio" style="color:#3ba99c;">directorio de VetPlatform</a>.
+      Puedes encontrar otras clínicas en el <a href="${directoryHref}" style="color:#3ba99c;">directorio de VetPlatform</a>.
     </p>
     <p style="font-size:12px;color:#aaa;margin:16px 0 0;">Gracias por confiar en VetPlatform.</p>
   </div>
@@ -537,7 +576,9 @@ export async function sendPasswordResetOtpEmail({
   code: string
   resetUrl: string
 }) {
-  const firstName = name ? name.split(' ')[0] : 'Hola'
+  const firstName = escapeHtml(name ? name.split(' ')[0] : 'Hola')
+  const safeCode = escapeHtml(code)
+  const safeResetHref = sanitizeEmailHref(resetUrl)
 
   const html = `
 <!DOCTYPE html>
@@ -575,11 +616,11 @@ export async function sendPasswordResetOtpEmail({
       <p>Hemos recibido una solicitud para cambiar tu contraseña. Usa este código de 6 dígitos junto con el enlace de abajo para crear una nueva contraseña. El código expira en <strong>15 minutos</strong>.</p>
 
       <div class="code-box">
-        <span class="code">${code}</span>
+        <span class="code">${safeCode}</span>
         <p class="code-label">Código de recuperación</p>
       </div>
 
-      <a href="${resetUrl}" class="btn">Cambiar mi contraseña →</a>
+      <a href="${safeResetHref}" class="btn">Cambiar mi contraseña →</a>
 
       <hr class="divider">
       <p style="font-size:13px; color:#aaa;">Si no solicitaste un cambio de contraseña, puedes ignorar este correo con seguridad.</p>

@@ -4,6 +4,7 @@ import React, { Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
+import { isSafeInternalPath } from '@/lib/security/url-safety'
 
 export interface BackLinkProps {
   fallbackHref: string
@@ -18,7 +19,7 @@ function BackLinkContent({ fallbackHref, fallbackLabel = 'Volver', className, st
   const searchParams = useSearchParams()
   const returnTo = searchParams.get('returnTo')
   
-  const isSafeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')
+  const isSafeReturn = isSafeInternalPath(returnTo)
   const href = isSafeReturn ? returnTo : fallbackHref
   
   // Si hay un returnTo explícito, el texto genérico 'Volver' es más seguro que un 'Volver a X' hardcoded

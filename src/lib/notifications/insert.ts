@@ -115,10 +115,15 @@ export async function insertNotifications(
   try {
     // Obtener todos los destinatarios únicos de una sola query
     const recipientIds = [...new Set(payloads.map(p => p.recipient_id))]
-    const { data: profiles } = await admin
+    const { data: profiles, error: profilesErr } = await admin
       .from('profiles')
       .select('id, notifications_enabled')
       .in('id', recipientIds)
+
+    if (profilesErr) {
+      console.error('[insertNotifications] Error al consultar destinatarios:', profilesErr.message)
+      return 0
+    }
 
     const enabledIds = new Set(
       (profiles ?? [])

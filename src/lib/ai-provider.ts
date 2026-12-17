@@ -89,8 +89,8 @@ export function resolveDynamicAiConfig(
 }
 
 /** streamAIProvider only speaks the OpenAI-compatible SSE dialect (OpenAI/OpenRouter/MiniMax). */
-export function supportsStreaming(apiKey: string): boolean {
-  return detectProvider(apiKey) !== 'gemini'
+export function supportsStreaming(apiKey: string, model?: string): boolean {
+  return detectProvider(apiKey, model) !== 'gemini'
 }
 
 export async function callAIProvider(
@@ -240,6 +240,12 @@ export async function streamAIProvider(
   signal?: AbortSignal,
 ): Promise<AIResponse> {
   const provider = detectProvider(apiKey, model)
+
+  if (provider === 'gemini') {
+    const response = await callAIProvider(apiKey, model, messages, temperature, maxTokens, options)
+    onDelta(response.reply)
+    return response
+  }
 
   const baseUrl = provider === 'openrouter'
     ? 'https://openrouter.ai/api/v1'

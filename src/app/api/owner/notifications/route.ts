@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 export const dynamic = 'force-dynamic'
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export async function GET() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -37,9 +39,10 @@ export async function PATCH(req: NextRequest) {
   const { data: profile } = await admin.from('profiles').select('id').eq('user_id', user.id).single()
   if (!profile) return NextResponse.json({ error: 'Perfil no encontrado' }, { status: 403 })
 
-  const body = await req.json().catch(() => ({})) as { id?: string; markAll?: boolean }
+  const rawBody = await req.json().catch(() => null)
+  const body = (rawBody && typeof rawBody === 'object' ? rawBody : {}) as { id?: unknown; markAll?: unknown }
 
-  if (body.markAll) {
+  if (body.markAll === true) {
     const { error } = await admin
       .from('notifications')
       .update({ is_read: true })
@@ -53,20 +56,30 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
-  if (!body.id) {
+  if (typeof body.id !== 'string' || !body.id) {
     return NextResponse.json({ error: 'id o markAll es requerido' }, { status: 400 })
   }
 
-  // Anti-BOLA: verify notification belongs to recipient profile.id
-  const { error } = await admin
+  if (!UUID_RE.test(body.id)) {
+    return NextResponse.json({ error: 'Formato de id inválido' }, { status: 400 })
+  }
+
+  // Anti-BOLA: verify notification belongs to recipient profile.id and actually updated a row
+  const { data: updated, error } = await admin
     .from('notifications')
     .update({ is_read: true })
     .eq('id', body.id)
     .eq('recipient_id', profile.id)
+    .select('id')
+    .maybeSingle()
 
   if (error) {
     console.error('[notifications PATCH] Failed to mark as read:', error.message)
     return NextResponse.json({ error: 'No se pudo actualizar la notificación' }, { status: 500 })
+  }
+
+  if (!updated) {
+    return NextResponse.json({ error: 'Notificación no encontrada' }, { status: 404 })
   }
 
   return NextResponse.json({ ok: true })
@@ -102,16 +115,26 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'id o clearAll es requerido' }, { status: 400 })
   }
 
-  // Anti-BOLA: verify notification belongs to recipient profile.id
-  const { error } = await admin
+  if (!UUID_RE.test(id)) {
+    return NextResponse.json({ error: 'Formato de id inválido' }, { status: 400 })
+  }
+
+  // Anti-BOLA: verify notification belongs to recipient profile.id and actually deleted a row
+  const { data: deleted, error } = await admin
     .from('notifications')
     .delete()
     .eq('id', id)
     .eq('recipient_id', profile.id)
+    .select('id')
+    .maybeSingle()
 
   if (error) {
     console.error('[notifications DELETE] Failed to delete notification:', error.message)
     return NextResponse.json({ error: 'No se pudo eliminar la notificación' }, { status: 500 })
+  }
+
+  if (!deleted) {
+    return NextResponse.json({ error: 'Notificación no encontrada' }, { status: 404 })
   }
 
   return NextResponse.json({ ok: true })
