@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { redirect, notFound } from 'next/navigation'
 import BackLink from '@/components/shared/BackLink'
 import { getPrescriptionExpiryDate } from '@/lib/prescriptions'
+import { formatDate } from '@/lib/utils/date'
 import PrescriptionShareClient from '@/components/vet/prescriptions/PrescriptionShareClient'
 import { PrescriptionDocumentCard } from '@/components/vet/prescriptions/PrescriptionDocumentCard'
 import {
@@ -63,14 +64,12 @@ export default async function PrescriptionDetailPage({ params }: { params: Promi
     }
   }
 
-  const dateFormatted = new Date(p.created_at).toLocaleDateString('es-ES', {
-    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  const dateFormatted = formatDate(p.created_at, {
+    customOptions: { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' },
   })
 
   const expiryDate = getPrescriptionExpiryDate(p.created_at, p.medications)
-  const expiryDateFormatted = expiryDate.toLocaleDateString('es-ES', {
-    day: 'numeric', month: 'long', year: 'numeric'
-  })
+  const expiryDateFormatted = formatDate(expiryDate, 'long')
   const isActive = expiryDate > new Date()
 
   const prescriptionCode = p.id.slice(0, 8).toUpperCase()

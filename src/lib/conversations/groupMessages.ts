@@ -1,4 +1,5 @@
 import { isSystemMessage } from './system-messages'
+import { formatDate } from '@/lib/utils/date'
 
 /** Minimum shape a message must have to be groupable. The chat thread's
  *  `MessageRow` is a superset (includes `sender_role`, `attachment_path`,
@@ -35,7 +36,7 @@ export function formatDayLabel(iso: string): string {
   const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
   if (d.toDateString() === today.toDateString())     return 'Hoy'
   if (d.toDateString() === yesterday.toDateString()) return 'Ayer'
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
+  return formatDate(d, 'long')
 }
 
 /** Groups a flat, time-ordered message list into day buckets and

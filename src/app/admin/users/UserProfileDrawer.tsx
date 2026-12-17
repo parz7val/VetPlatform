@@ -6,6 +6,7 @@ import { toggleUserTesterStatus, deleteUserAccount, getUserAuditLogs, getUserPla
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Sparkles, Layers, Zap } from 'lucide-react'
+import { formatDate } from '@/lib/utils/date'
 
 export type DrawerUser = {
   id: string
@@ -160,13 +161,7 @@ export default function UserProfileDrawer({ user, isOpen, onClose }: UserProfile
     setSavingPlan(false)
   }
 
-  const formattedDate = user.created_at
-    ? new Date(user.created_at).toLocaleDateString('es-ES', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      })
-    : 'No registrada'
+  const formattedDate = formatDate(user.created_at, 'long', 'No registrada')
 
   const roleLabel = user.role === 'veterinarian' ? 'Veterinario'
                   : user.role === 'pet_owner' ? 'Tutor de Mascota'

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { User, FileText, Eye, EyeOff, CheckCircle2, XCircle, Clock, Loader2 } from 'lucide-react'
 import { getSignedStorageUrlAction, updateVetReviewStatusAction } from '@/app/actions/vet-verifications'
+import { formatDate } from '@/lib/utils/date'
 
 type VetProfile = {
   id: string
@@ -183,7 +184,7 @@ export default function VetVerificationsManager({ vets }: { vets: VetProfile[] }
                       </span>
                     </div>
                     <p className="text-xs mt-1" style={{ color: 'var(--vp-muted)' }}>
-                      {v.email} · {new Date(v.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {v.email} · {formatDate(v.created_at, 'medium')}
                     </p>
                   </div>
                   <span style={{ color: 'var(--vp-hint)', flexShrink: 0 }}>{isOpen ? '−' : '›'}</span>

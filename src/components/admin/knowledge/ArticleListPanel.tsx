@@ -2,6 +2,7 @@
 
 import { Loader2, Search } from 'lucide-react'
 import { ARTICLE_STATUSES } from '@/lib/knowledge/constants'
+import { formatDate } from '@/lib/utils/date'
 import type { ArticleListItem, ArticleStatusFilter } from '@/types/knowledge'
 import StatusBadge from './StatusBadge'
 import { STATUS_META, inputClass } from './utils'
@@ -10,9 +11,6 @@ const STATUS_FILTERS: { value: ArticleStatusFilter; label: string }[] = [
   { value: '', label: 'Todos' },
   ...ARTICLE_STATUSES.map((s) => ({ value: s, label: STATUS_META[s].label })),
 ]
-
-const formatDate = (iso: string): string =>
-  new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
 
 interface ArticleListPanelProps {
   articles: ArticleListItem[]
@@ -98,7 +96,7 @@ export default function ArticleListPanel({
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">{article.category}</span>
-                <span>· {formatDate(article.updated_at)}</span>
+                <span>· {formatDate(article.updated_at, { customOptions: { day: '2-digit', month: 'short', year: 'numeric' } })}</span>
               </div>
             </button>
           )

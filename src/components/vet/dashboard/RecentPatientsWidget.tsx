@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { PawPrint, User } from 'lucide-react'
+import { formatDate } from '@/lib/utils/date'
 
 export interface RecentPatient {
   id: string
@@ -59,7 +60,7 @@ export default function RecentPatientsWidget({ patients }: RecentPatientsWidgetP
                   <div className="pat-feed-item-right">
                     <span className="pat-feed-date-label">Alta</span>
                     <span className="pat-feed-date">
-                      {new Date(pet.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
+                      {formatDate(pet.created_at, { customOptions: { day: '2-digit', month: 'short' } })}
                     </span>
                   </div>
                 </Link>

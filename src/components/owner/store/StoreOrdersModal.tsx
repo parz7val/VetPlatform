@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { X, Package, Clock, CheckCircle2, Truck, AlertCircle, ShoppingBag } from 'lucide-react'
 import { getOwnerOrdersAction } from '@/app/actions/store'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDateTime } from '@/lib/utils/date'
 
 interface StoreOrdersModalProps {
   isOpen: boolean
@@ -142,13 +143,7 @@ export function StoreOrdersModal({ isOpen, onClose }: StoreOrdersModalProps) {
                   icon: Package,
                 }
                 const StatusIcon = statusConfig.icon
-                const orderDate = new Date(order.created_at).toLocaleDateString('es-ES', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
+                const orderDate = formatDateTime(order.created_at)
 
                 return (
                   <div

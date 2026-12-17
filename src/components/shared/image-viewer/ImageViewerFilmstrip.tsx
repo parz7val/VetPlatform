@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react'
 import { Calendar, Video } from 'lucide-react'
 import { isVideo } from '@/lib/media/mimeSniffer'
 import type { FluidImageItem } from './types'
+import { formatDate } from '@/lib/utils/date'
 
 interface ImageViewerFilmstripProps {
   images: FluidImageItem[]
@@ -46,11 +47,7 @@ export function ImageViewerFilmstrip({
             {currentImage.createdAt && (
               <span className="inline-flex items-center gap-1">
                 <Calendar size={12} />
-                {new Date(currentImage.createdAt).toLocaleDateString('es-ES', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
+                {formatDate(currentImage.createdAt, 'medium')}
               </span>
             )}
             {currentImage.category && (

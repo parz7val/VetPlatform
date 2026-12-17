@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
 import { Star, Clock, X, Calendar } from 'lucide-react'
 import type { ServiceReview } from '../types'
 
@@ -73,7 +74,7 @@ export default function ServiceDetailModal({
       author: newAuthor.trim() || 'Tutor Anónimo',
       rating: newRating,
       comment: newComment.trim(),
-      date: new Date().toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      date: formatDate(new Date(), { preset: 'short', locale: 'es-CL' })
     }
 
     const updatedReviews = [newReview, ...reviews]

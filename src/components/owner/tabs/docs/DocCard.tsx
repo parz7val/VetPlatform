@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import type { PetFile } from '@/types'
+import { formatDate } from '@/lib/utils/date'
 
 export interface DocCardProps {
   doc: PetFile
@@ -82,7 +83,7 @@ export function DocCard({ doc, addToast }: DocCardProps) {
         </p>
         <p className="text-[11px] text-slate-400 font-semibold m-0 flex items-center gap-1">
           <Calendar size={11} />
-          {new Date(doc.created_at).toLocaleDateString('es-ES')}
+          {formatDate(doc.created_at, 'short')}
         </p>
       </div>
       <div className="flex items-center gap-3 self-center shrink-0">

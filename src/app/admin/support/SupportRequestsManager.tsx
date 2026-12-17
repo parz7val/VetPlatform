@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Building2, MessageCircle, Mail, Phone, Calendar } from 'lucide-react'
+import { formatDate } from '@/lib/utils/date'
 
 type SupportRequest = {
   id: string
@@ -95,7 +96,7 @@ export default function SupportRequestsManager({ requests }: { requests: Support
                         style={{ background: status.bg, color: status.color }}>{status.label}</span>
                     </div>
                     <p className="text-xs mt-1" style={{ color: 'var(--vp-muted)' }}>
-                      {r.requester_name ?? r.contact_email} · {new Date(r.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {r.requester_name ?? r.contact_email} · {formatDate(r.created_at, 'medium')}
                       {r.clinic_name ? ` · ${r.clinic_name}` : ''}
                     </p>
                   </div>

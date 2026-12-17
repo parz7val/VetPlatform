@@ -11,6 +11,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
 import type { AdminOrderSummary } from './types'
 
 interface AdminAnalyticsTabProps {
@@ -142,7 +143,7 @@ export function AdminAnalyticsTab({
                 <div key={order.id} className="py-2.5 flex items-center justify-between text-xs">
                   <div>
                     <p className="font-bold text-slate-800">Orden #{order.id.slice(0, 8).toUpperCase()}</p>
-                    <p className="text-[11px] text-slate-400">{new Date(order.created_at).toLocaleDateString('es-ES')}</p>
+                    <p className="text-[11px] text-slate-400">{formatDate(order.created_at, 'short')}</p>
                   </div>
                   <div className="text-right">
                     <span className="font-extrabold text-slate-900 block">{formatCurrency(order.total_amount)}</span>

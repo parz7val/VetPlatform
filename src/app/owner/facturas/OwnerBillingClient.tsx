@@ -5,6 +5,7 @@ import { FileText, Clock, CheckCircle2, ShieldAlert, FlaskConical } from 'lucide
 import PremiumReceipt from '@/components/shared/PremiumReceipt'
 
 import { formatCurrency } from '@/lib/utils/currency'
+import { formatDate } from '@/lib/utils/date'
 import type { Invoice } from '@/types'
 
 interface OwnerBillingClientProps {
@@ -128,11 +129,7 @@ export default function OwnerBillingClient({ initialInvoices, isTester = false }
               {pendingInvoices.map(invoice => {
                 const vetName = invoice.profiles?.full_name ?? 'Veterinario Tratante'
                 const petName = invoice.appointments?.pets?.name ?? 'Mascota'
-                const dateStr = new Date(invoice.created_at).toLocaleDateString('es-ES', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric'
-                })
+                const dateStr = formatDate(invoice.created_at, 'medium')
 
                 return (
                   <div 
@@ -207,11 +204,7 @@ export default function OwnerBillingClient({ initialInvoices, isTester = false }
               {historyInvoices.map(invoice => {
                 const vetName = invoice.profiles?.full_name ?? 'Veterinario Tratante'
                 const petName = invoice.appointments?.pets?.name ?? 'Mascota'
-                const dateStr = new Date(invoice.created_at).toLocaleDateString('es-ES', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric'
-                })
+                const dateStr = formatDate(invoice.created_at, 'medium')
 
                 return (
                   <div 

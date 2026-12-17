@@ -1,4 +1,5 @@
 import type { MessageRow } from '@/app/actions/conversations'
+import { formatDate as formatDateUtil } from '@/lib/utils/date'
 
 export type ConvItem = {
   id: string
@@ -34,7 +35,7 @@ export function formatDate(iso: string): string {
   const isYesterday = d.toDateString() === yesterday.toDateString()
   if (isToday) return 'Hoy'
   if (isYesterday) return 'Ayer'
-  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+  return formatDateUtil(iso, { customOptions: { weekday: 'long', day: 'numeric', month: 'long' } })
 }
 
 export function groupByDay(messages: MessageRow[]): { date: string; messages: MessageRow[] }[] {

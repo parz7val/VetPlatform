@@ -255,7 +255,7 @@ export default function FacturacionClient({ data }: { data: BillingData }) {
       const mStart = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
       const mEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999).getTime()
       
-      const rawLabel = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '')
+      const rawLabel = formatDate(d, { customOptions: { month: 'short' } }).replace('.', '')
       const label = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1)
       
       const total = currentPaid
