@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getStripeClient } from '@/lib/stripe'
+import { createStripeRefund } from '@/services/stripe'
 import { paymentSchema } from './types'
 import { authenticateVet } from './billing-helpers'
 
@@ -171,8 +171,7 @@ export async function processAppointmentRefund(appointmentId: string, reason?: s
 
       if (payment.gateway_reference_id && !isSimulatedPayment) {
         try {
-          const stripe = getStripeClient()
-          await stripe.refunds.create(
+          await createStripeRefund(
             {
               payment_intent: payment.gateway_reference_id,
               reason: 'requested_by_customer',

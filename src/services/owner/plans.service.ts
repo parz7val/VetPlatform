@@ -214,29 +214,27 @@ export async function createPlanPaymentIntent(
     }
 
     // 3. Crear PaymentIntent en Stripe con Dynamic Payment Methods
-    const { getStripeClient } = await import('@/lib/stripe')
-    let stripe
+    const { createStripePaymentIntent } = await import('@/services/stripe')
+    const amountInCents = Math.round(total * 100)
+    let paymentIntent
     try {
-      stripe = getStripeClient()
+      paymentIntent = await createStripePaymentIntent({
+        amount: amountInCents,
+        currency: 'eur',
+        automatic_payment_methods: { enabled: true },
+        metadata: {
+          type: 'user_plan',
+          profile_id: profileId,
+          plan_id: targetPlan.id,
+          plan_name: targetPlan.name,
+          billing_period: billingPeriod,
+        },
+      })
     } catch (stripeInitErr: unknown) {
       const msg = stripeInitErr instanceof Error ? stripeInitErr.message : String(stripeInitErr)
       console.error('[OwnerPlansService] Stripe initialization error:', msg)
       return { success: false, error: 'La pasarela de pago no se encuentra configurada en el servidor' }
     }
-
-    const amountInCents = Math.round(total * 100)
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountInCents,
-      currency: 'eur',
-      automatic_payment_methods: { enabled: true },
-      metadata: {
-        type: 'user_plan',
-        profile_id: profileId,
-        plan_id: targetPlan.id,
-        plan_name: targetPlan.name,
-        billing_period: billingPeriod,
-      },
-    })
 
     if (!paymentIntent.client_secret) {
       console.error('[OwnerPlansService] PaymentIntent created without client_secret')
@@ -293,9 +291,8 @@ export async function confirmPlanPayment(
     // Si retorna de 3D Secure con solo paymentIntentId, inferir planId de los metadatos
     if (!targetPlanId && paymentIntentId) {
       try {
-        const { getStripeClient } = await import('@/lib/stripe')
-        const stripe = getStripeClient()
-        preloadedIntent = await stripe.paymentIntents.retrieve(paymentIntentId)
+        const { retrieveStripePaymentIntent } = await import('@/services/stripe')
+        preloadedIntent = await retrieveStripePaymentIntent(paymentIntentId)
         targetPlanId = preloadedIntent.metadata?.plan_id
         if (preloadedIntent.metadata?.billing_period) {
           targetBillingPeriod = preloadedIntent.metadata.billing_period as 'monthly' | 'annual'
@@ -357,9 +354,8 @@ export async function confirmPlanPayment(
       return { success: false, error: 'Se requiere el identificador de la transacción bancaria' }
     }
 
-    const { getStripeClient } = await import('@/lib/stripe')
-    const stripe = getStripeClient()
-    const paymentIntent = preloadedIntent || (await stripe.paymentIntents.retrieve(paymentIntentId))
+    const { retrieveStripePaymentIntent } = await import('@/services/stripe')
+    const paymentIntent = preloadedIntent || (await retrieveStripePaymentIntent(paymentIntentId))
 
     if (paymentIntent.status !== 'succeeded') {
       return {
