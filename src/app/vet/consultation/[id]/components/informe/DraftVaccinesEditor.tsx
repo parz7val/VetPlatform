@@ -4,6 +4,7 @@ import React from 'react'
 import { Plus, X } from 'lucide-react'
 import { DOSE_TYPES, type DraftVaccine } from '@/lib/consultation-draft/contract'
 import { DOSE_TYPE_LABELS, informeLabelStyle, informeTextareaStyle } from './informeStyles'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface DraftVaccinesEditorProps {
   vaccines: DraftVaccine[]
@@ -78,17 +79,18 @@ export function DraftVaccinesEditor({
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select
-                  value={vac.dose_type}
-                  title="Tipo de dosis"
-                  onChange={(e) => onChange(i, 'dose_type', e.target.value)}
-                  style={{ ...informeTextareaStyle, flex: '1 1 110px', padding: '6px 8px', minWidth: 0, boxSizing: 'border-box' }}
-                >
-                  <option value="">Tipo dosis —</option>
-                  {DOSE_TYPES.map((dt) => (
-                    <option key={dt} value={dt}>{DOSE_TYPE_LABELS[dt]}</option>
-                  ))}
-                </select>
+                <div style={{ flex: '1 1 130px', minWidth: 0 }}>
+                  <VpSelect
+                    value={vac.dose_type}
+                    onChange={(v) => onChange(i, 'dose_type', v)}
+                    placeholder="Tipo dosis —"
+                    size="sm"
+                    options={[
+                      { value: '', label: 'Tipo dosis —' },
+                      ...DOSE_TYPES.map((dt) => ({ value: dt, label: DOSE_TYPE_LABELS[dt] })),
+                    ]}
+                  />
+                </div>
                 <div style={{ flex: '1 1 120px', minWidth: 0 }}>
                   <label style={{ fontSize: 9, color: '#94a3b8', display: 'block', marginBottom: 1 }}>
                     Vencimiento

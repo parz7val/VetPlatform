@@ -3,6 +3,7 @@
 import { CheckCircle, Loader2, DollarSign } from 'lucide-react'
 import { processPayment } from '@/app/actions/billing'
 import PremiumReceipt from '@/components/shared/PremiumReceipt'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 export interface AppointmentInvoice {
   id: string
@@ -128,17 +129,18 @@ export function CompletedAppointmentPanel({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid #e2e8f0', paddingTop: 12 }}>
               <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>Registrar Pago del Cliente:</label>
               <div style={{ display: 'flex', gap: 8 }}>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => onPaymentMethodChange(e.target.value)}
-                  className="vp-input"
-                  style={{ fontSize: 13, flex: 1, padding: '8px 12px' }}
-                  disabled={registeringPayment}
-                >
-                  <option value="cash">Efectivo</option>
-                  <option value="credit_card">Tarjeta</option>
-                  <option value="transfer">Transferencia</option>
-                </select>
+                <div style={{ flex: 1 }}>
+                  <VpSelect
+                    value={paymentMethod}
+                    onChange={onPaymentMethodChange}
+                    disabled={registeringPayment}
+                    options={[
+                      { value: 'cash', label: 'Efectivo' },
+                      { value: 'credit_card', label: 'Tarjeta' },
+                      { value: 'transfer', label: 'Transferencia' },
+                    ]}
+                  />
+                </div>
                 <button
                   onClick={handleRegisterPayment}
                   disabled={registeringPayment}

@@ -4,6 +4,7 @@ import React from 'react'
 import { Plus, X } from 'lucide-react'
 import { MED_ROUTES, type DraftMedication } from '@/lib/consultation-draft/contract'
 import { informeLabelStyle, informeTextareaStyle } from './informeStyles'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface DraftMedicationsEditorProps {
   medications: DraftMedication[]
@@ -78,16 +79,18 @@ export function DraftMedicationsEditor({
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select
-                  value={med.route}
-                  onChange={(e) => onChange(i, 'route', e.target.value)}
-                  style={{ ...informeTextareaStyle, flex: 1, padding: '6px 8px', minWidth: 0, boxSizing: 'border-box' }}
-                >
-                  <option value="">Vía —</option>
-                  {MED_ROUTES.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <VpSelect
+                    value={med.route}
+                    onChange={(v) => onChange(i, 'route', v)}
+                    placeholder="Vía —"
+                    size="sm"
+                    options={[
+                      { value: '', label: 'Vía —' },
+                      ...MED_ROUTES.map((r) => ({ value: r, label: r })),
+                    ]}
+                  />
+                </div>
                 <input
                   value={med.frequency}
                   onChange={(e) => onChange(i, 'frequency', e.target.value)}

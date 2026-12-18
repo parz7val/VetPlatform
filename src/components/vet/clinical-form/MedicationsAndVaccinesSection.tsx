@@ -5,6 +5,7 @@ import { Pill, Syringe } from 'lucide-react'
 import type { Medication, Vaccine } from '@/types'
 import { ROUTES, VACCINE_SUGGESTIONS, DOSE_TYPES } from './constants'
 import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './ClinicalFormShared'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface MedicationsAndVaccinesSectionProps {
   treatment: string
@@ -100,9 +101,11 @@ export function MedicationsAndVaccinesSection({
                 />
               </Field>
               <Field label="Vía de administración">
-                <select value={med.route} onChange={e => onUpdateMed(i, 'route', e.target.value)} className={recInputClass} style={recInputStyle}>
-                  {ROUTES.map(r => <option key={r}>{r}</option>)}
-                </select>
+                <VpSelect
+                  value={med.route}
+                  onChange={v => onUpdateMed(i, 'route', v)}
+                  options={ROUTES.map(r => ({ value: r, label: r }))}
+                />
               </Field>
               <Field label="Frecuencia">
                 <input
@@ -196,10 +199,15 @@ export function MedicationsAndVaccinesSection({
                 />
               </Field>
               <Field label="Tipo de dosis / Refuerzo">
-                <select value={v.dose_type || ''} onChange={e => onUpdateVaccine(i, 'dose_type', e.target.value)} className={recInputClass} style={recInputStyle}>
-                  <option value="">Seleccionar...</option>
-                  {DOSE_TYPES.map(dt => <option key={dt.value} value={dt.value}>{dt.label}</option>)}
-                </select>
+                <VpSelect
+                  value={v.dose_type || ''}
+                  onChange={val => onUpdateVaccine(i, 'dose_type', val)}
+                  placeholder="Seleccionar..."
+                  options={[
+                    { value: '', label: 'Seleccionar...' },
+                    ...DOSE_TYPES.map(dt => ({ value: dt.value, label: dt.label })),
+                  ]}
+                />
               </Field>
               <Field label="Próxima dosis (opcional)">
                 <input

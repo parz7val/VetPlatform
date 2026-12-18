@@ -9,6 +9,7 @@ import LogoutButton from '@/components/shared/LogoutButton'
 import LocationPicker from '@/components/vet/LocationPicker'
 import { extractCoords } from '@/lib/geo'
 import VerificationBanner from '@/components/vet/shared/VerificationBanner'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 export const metadata = { title: 'Mi Perfil' }
 
@@ -104,20 +105,17 @@ export default async function VetProfilePage({
                 <input name="full_name" defaultValue={profile?.full_name ?? ''} required className={inp} style={inpStyle} />
               </Label>
               <Label text="Sexo / Identificación">
-                <select name="gender" defaultValue={(profile as any)?.gender ?? ''} required className={inp} style={{
-                  ...inpStyle,
-                  appearance: 'none',
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%238e8e93' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 12px center',
-                  backgroundSize: '14px',
-                  paddingRight: '36px',
-                }}>
-                  <option value="" disabled>Selecciona una opción</option>
-                  <option value="male">Masculino / Hombre</option>
-                  <option value="female">Femenino / Mujer</option>
-                  <option value="other">Otro / Prefiero no decirlo</option>
-                </select>
+                <VpSelect
+                  name="gender"
+                  defaultValue={(profile as any)?.gender ?? ''}
+                  placeholder="Selecciona una opción"
+                  required
+                  options={[
+                    { value: 'male', label: 'Masculino / Hombre' },
+                    { value: 'female', label: 'Femenino / Mujer' },
+                    { value: 'other', label: 'Otro / Prefiero no decirlo' },
+                  ]}
+                />
               </Label>
               <Label text="Teléfono">
                 <input name="phone" defaultValue={profile?.phone ?? ''} type="tel" className={inp} style={inpStyle} placeholder="+34 600 000 000" />

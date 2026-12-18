@@ -6,6 +6,7 @@ import { toggleUserTesterStatus, deleteUserAccount, getUserAuditLogs, getUserPla
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Sparkles, Layers, Zap } from 'lucide-react'
+import { VpSelect } from '@/components/shared/VpSelect'
 import { formatDate } from '@/lib/utils/date'
 
 export type DrawerUser = {
@@ -324,18 +325,19 @@ export default function UserProfileDrawer({ user, isOpen, onClose }: UserProfile
               <div className="space-y-2 text-xs">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 block mb-1">Plan Asignado</label>
-                  <select
+                  <VpSelect
                     value={selectedPlanId}
-                    onChange={(e) => setSelectedPlanId(e.target.value)}
-                    className="w-full text-xs p-2 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-coral-500"
-                  >
-                    <option value="">Plan Básico (Gratuito)</option>
-                    {(planData?.availablePlans || []).map((p: any) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} (${Number(p.price_per_seat).toFixed(2)}/mes)
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedPlanId}
+                    size="sm"
+                    placeholder="Plan Básico (Gratuito)"
+                    options={[
+                      { value: '', label: 'Plan Básico (Gratuito)' },
+                      ...(planData?.availablePlans || []).map((p: any) => ({
+                        value: p.id,
+                        label: `${p.name} ($${Number(p.price_per_seat).toFixed(2)}/mes)`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">

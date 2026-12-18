@@ -5,6 +5,7 @@ import { Stethoscope } from 'lucide-react'
 import type { PhysicalExam } from '@/types'
 import { GENERAL_STATES, MUCOUS_OPTIONS, HYDRATION_OPTIONS } from './constants'
 import { Section, Field, recInputClass, recInputStyle, recFocusHandlers } from './ClinicalFormShared'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 const SYSTEM_FIELDS: Array<[keyof PhysicalExam, string]> = [
   ['cardiovascular', 'Cardiovascular'],
@@ -59,22 +60,28 @@ export function PhysicalExamSection({ exam, defaultWeight, onChange }: PhysicalE
 
       <div className="rec-state-grid" style={{ marginBottom: 16 }}>
         <Field label="Estado general">
-          <select value={exam.general_state} onChange={e => onChange('general_state', e.target.value)} className={recInputClass} style={recInputStyle}>
-            <option value="">—</option>
-            {GENERAL_STATES.map(s => <option key={s}>{s}</option>)}
-          </select>
+          <VpSelect
+            value={exam.general_state}
+            onChange={v => onChange('general_state', v)}
+            placeholder="—"
+            options={[{ value: '', label: '—' }, ...GENERAL_STATES.map(s => ({ value: s, label: s }))]}
+          />
         </Field>
         <Field label="Mucosas">
-          <select value={exam.mucous} onChange={e => onChange('mucous', e.target.value)} className={recInputClass} style={recInputStyle}>
-            <option value="">—</option>
-            {MUCOUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
-          </select>
+          <VpSelect
+            value={exam.mucous}
+            onChange={v => onChange('mucous', v)}
+            placeholder="—"
+            options={[{ value: '', label: '—' }, ...MUCOUS_OPTIONS.map(s => ({ value: s, label: s }))]}
+          />
         </Field>
         <Field label="Hidratación">
-          <select value={exam.hydration} onChange={e => onChange('hydration', e.target.value)} className={recInputClass} style={recInputStyle}>
-            <option value="">—</option>
-            {HYDRATION_OPTIONS.map(s => <option key={s}>{s}</option>)}
-          </select>
+          <VpSelect
+            value={exam.hydration}
+            onChange={v => onChange('hydration', v)}
+            placeholder="—"
+            options={[{ value: '', label: '—' }, ...HYDRATION_OPTIONS.map(s => ({ value: s, label: s }))]}
+          />
         </Field>
       </div>
 

@@ -6,6 +6,7 @@ import { CalendarDays, CheckCircle2 } from 'lucide-react'
 import type { OwnerCalendarAppointment } from '@/lib/appointments/owner-calendar'
 import { APPOINTMENTS_LAYOUT_CSS } from './appointmentsLayoutStyles'
 import { OwnerAppointmentCard } from './OwnerAppointmentCard'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 export default function AppointmentsClientLayout({
   appointments,
@@ -141,16 +142,17 @@ export default function AppointmentsClientLayout({
           <div className="qs-filters-container">
             <div className="qs-filter-group">
               <span className="qs-filter-label">Filtrar por Mascota</span>
-              <select
-                value={selectedPet}
-                onChange={e => setSelectedPet(e.target.value)}
-                className="qs-filter-select"
-              >
-                <option value="all">Todas las mascotas</option>
-                {pets.map(p => (
-                  <option key={p.name} value={p.name}>{p.name}</option>
-                ))}
-              </select>
+              <div className="min-w-[200px]">
+                <VpSelect
+                  value={selectedPet}
+                  onChange={setSelectedPet}
+                  size="sm"
+                  options={[
+                    { value: 'all', label: 'Todas las mascotas' },
+                    ...pets.map(p => ({ value: p.name, label: p.name })),
+                  ]}
+                />
+              </div>
             </div>
           </div>
 

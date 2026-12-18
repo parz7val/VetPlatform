@@ -2,6 +2,29 @@
 
 import React, { useState } from 'react'
 import { Lightbulb, Sparkles, CheckCircle2, Archive, Loader2, Filter, Edit3, X } from 'lucide-react'
+import { VpSelect } from '@/components/shared/VpSelect'
+
+const TIP_CATEGORY_OPTIONS = [
+  { value: 'prevencion', label: 'Prevención' },
+  { value: 'nutricion', label: 'Nutrición' },
+  { value: 'higiene', label: 'Higiene' },
+  { value: 'salud', label: 'Salud General' },
+  { value: 'alergias', label: 'Alergias' },
+  { value: 'bienestar', label: 'Bienestar' },
+]
+
+const TIP_STATUS_OPTIONS = [
+  { value: 'all', label: 'Todos los estados' },
+  { value: 'draft', label: 'Borrador' },
+  { value: 'published', label: 'Publicado' },
+  { value: 'archived', label: 'Archivado' },
+]
+
+const TIP_SPECIES_OPTIONS = [
+  { value: 'all', label: 'Todas (Perros y Gatos)' },
+  { value: 'dog', label: 'Perro' },
+  { value: 'cat', label: 'Gato' },
+]
 
 interface AdminHealthTipsClientProps {
   initialTips: any[]
@@ -169,30 +192,23 @@ export default function AdminHealthTipsClient({ initialTips }: AdminHealthTipsCl
         <span className="text-slate-400 font-medium flex items-center gap-1">
           <Filter size={13} /> Filtrar por:
         </span>
-        <select
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-          className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700"
-        >
-          <option value="all">Todas las categorías</option>
-          <option value="higiene">Higiene</option>
-          <option value="nutricion">Nutrición</option>
-          <option value="salud">Salud General</option>
-          <option value="prevencion">Prevención</option>
-          <option value="alergias">Alergias</option>
-          <option value="bienestar">Bienestar</option>
-        </select>
+        <div className="w-48">
+          <VpSelect
+            value={filterCategory}
+            onChange={setFilterCategory}
+            size="sm"
+            options={[{ value: 'all', label: 'Todas las categorías' }, ...TIP_CATEGORY_OPTIONS]}
+          />
+        </div>
 
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700"
-        >
-          <option value="all">Todos los estados</option>
-          <option value="draft">Borrador</option>
-          <option value="published">Publicado</option>
-          <option value="archived">Archivado</option>
-        </select>
+        <div className="w-44">
+          <VpSelect
+            value={filterStatus}
+            onChange={setFilterStatus}
+            size="sm"
+            options={TIP_STATUS_OPTIONS}
+          />
+        </div>
       </div>
 
       {/* Grid of Tips */}
@@ -295,31 +311,22 @@ export default function AdminHealthTipsClient({ initialTips }: AdminHealthTipsCl
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-medium text-slate-700 block mb-1">Categoría</label>
-                <select
+                <VpSelect
                   value={genCategory}
-                  onChange={(e) => setGenCategory(e.target.value)}
-                  className="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
-                >
-                  <option value="prevencion">Prevención Médica</option>
-                  <option value="nutricion">Nutrición y Peso</option>
-                  <option value="higiene">Higiene y Cepillado</option>
-                  <option value="salud">Salud General</option>
-                  <option value="alergias">Alergias y Dermatología</option>
-                  <option value="bienestar">Comportamiento y Bienestar</option>
-                </select>
+                  onChange={setGenCategory}
+                  size="sm"
+                  options={TIP_CATEGORY_OPTIONS}
+                />
               </div>
 
               <div>
                 <label className="font-medium text-slate-700 block mb-1">Especie Destinataria</label>
-                <select
+                <VpSelect
                   value={genSpecies}
-                  onChange={(e) => setGenSpecies(e.target.value)}
-                  className="w-full p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
-                >
-                  <option value="all">Todas (Perros y Gatos)</option>
-                  <option value="dog">Exclusivo Perros</option>
-                  <option value="cat">Exclusivo Gatos</option>
-                </select>
+                  onChange={setGenSpecies}
+                  size="sm"
+                  options={TIP_SPECIES_OPTIONS}
+                />
               </div>
 
               <div>
@@ -393,31 +400,22 @@ export default function AdminHealthTipsClient({ initialTips }: AdminHealthTipsCl
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-medium text-slate-700 block mb-1">Categoría</label>
-                  <select
+                  <VpSelect
                     value={editingTip.category}
-                    onChange={(e) => setEditingTip({ ...editingTip, category: e.target.value })}
-                    className="w-full p-2 rounded-xl border border-slate-200 bg-white text-slate-800"
-                  >
-                    <option value="higiene">Higiene</option>
-                    <option value="nutricion">Nutrición</option>
-                    <option value="salud">Salud General</option>
-                    <option value="prevencion">Prevención</option>
-                    <option value="alergias">Alergias</option>
-                    <option value="bienestar">Bienestar</option>
-                  </select>
+                    onChange={(val) => setEditingTip({ ...editingTip, category: val })}
+                    size="sm"
+                    options={TIP_CATEGORY_OPTIONS}
+                  />
                 </div>
 
                 <div>
                   <label className="font-medium text-slate-700 block mb-1">Especie</label>
-                  <select
+                  <VpSelect
                     value={editingTip.target_species}
-                    onChange={(e) => setEditingTip({ ...editingTip, target_species: e.target.value })}
-                    className="w-full p-2 rounded-xl border border-slate-200 bg-white text-slate-800"
-                  >
-                    <option value="all">Todas</option>
-                    <option value="dog">Perro</option>
-                    <option value="cat">Gato</option>
-                  </select>
+                    onChange={(val) => setEditingTip({ ...editingTip, target_species: val })}
+                    size="sm"
+                    options={TIP_SPECIES_OPTIONS}
+                  />
                 </div>
               </div>
             </div>

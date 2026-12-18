@@ -16,6 +16,7 @@ import {
   type MedicalServiceSimple,
   type ScheduleFormState
 } from './ScheduleConstants'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface ScheduleBlockFormProps {
   formRef: React.RefObject<HTMLDivElement | null>
@@ -139,18 +140,18 @@ export function ScheduleBlockForm({
               <Clock size={14} className="text-emerald-500" />
               <span>Descanso post-cita</span>
             </label>
-            <select
-              value={form.buffer_minutes}
-              onChange={e => setForm(f => ({ ...f, buffer_minutes: Number(e.target.value) }))}
-              className="w-full px-4 py-3 text-sm font-semibold border border-[var(--vp-border-md)] rounded-xl outline-none focus:border-[var(--vp-coral)] focus:ring-2 focus:ring-[var(--vp-coral-soft)] transition-all bg-white text-[var(--vp-ink)]"
-            >
-              <option value={0}>Sin descanso (0 min)</option>
-              <option value={5}>5 minutos</option>
-              <option value={10}>10 minutos</option>
-              <option value={15}>15 minutos</option>
-              <option value={20}>20 minutos</option>
-              <option value={30}>30 minutos (máximo)</option>
-            </select>
+            <VpSelect
+              value={String(form.buffer_minutes)}
+              onChange={v => setForm(f => ({ ...f, buffer_minutes: Number(v) }))}
+              options={[
+                { value: '0', label: 'Sin descanso (0 min)' },
+                { value: '5', label: '5 minutos' },
+                { value: '10', label: '10 minutos' },
+                { value: '15', label: '15 minutos' },
+                { value: '20', label: '20 minutos' },
+                { value: '30', label: '30 minutos (máximo)' },
+              ]}
+            />
           </div>
         </div>
 

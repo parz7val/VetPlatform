@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { uploadProductImageAction, updateProductAction } from '@/app/actions/store'
 import { ShoppingBag, Upload, Loader2, X, AlertCircle, Image as ImageIcon } from 'lucide-react'
 import BackLink from '@/components/shared/BackLink'
+import { VpSelect } from '@/components/shared/VpSelect'
 import type { Product } from '@/types'
 
 export default function EditProductForm({ product }: { product: Product }) {
@@ -260,19 +261,18 @@ export default function EditProductForm({ product }: { product: Product }) {
 
                   <div>
                     <label className="block text-sm font-medium mb-1.5 text-vp-ink">Especie objetivo *</label>
-                    <select
+                    <VpSelect
                       name="species"
                       value={form.species}
-                      onChange={handleInputChange}
-                      className={inputClass}
-                      style={inputStyle}
-                    >
-                      <option value="dog">Perro</option>
-                      <option value="cat">Gato</option>
-                      <option value="bird">Ave</option>
-                      <option value="rabbit">Conejo</option>
-                      <option value="other">Otro</option>
-                    </select>
+                      onChange={v => setForm(prev => ({ ...prev, species: v as typeof prev.species }))}
+                      options={[
+                        { value: 'dog', label: 'Perro' },
+                        { value: 'cat', label: 'Gato' },
+                        { value: 'bird', label: 'Ave' },
+                        { value: 'rabbit', label: 'Conejo' },
+                        { value: 'other', label: 'Otro' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -317,18 +317,17 @@ export default function EditProductForm({ product }: { product: Product }) {
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-sm font-medium mb-1.5 text-vp-ink">Categoría *</label>
-                    <select
+                    <VpSelect
                       name="category"
                       value={form.category}
-                      onChange={handleInputChange}
-                      className={inputClass}
-                      style={inputStyle}
-                    >
-                      <option value="Comida">Comida</option>
-                      <option value="Salud">Salud</option>
-                      <option value="Juguetes">Juguetes</option>
-                      <option value="custom">Otra... (especificar)</option>
-                    </select>
+                      onChange={v => setForm(prev => ({ ...prev, category: v }))}
+                      options={[
+                        { value: 'Comida', label: 'Comida' },
+                        { value: 'Salud', label: 'Salud' },
+                        { value: 'Juguetes', label: 'Juguetes' },
+                        { value: 'custom', label: 'Otra... (especificar)' },
+                      ]}
+                    />
                   </div>
 
                   {form.category === 'custom' && (
