@@ -6,6 +6,8 @@ import { StatusBadge } from '../status-badge'
 import { Skeleton, SkeletonText, SkeletonCard } from '../skeleton'
 import { SearchInput } from '../search-input'
 import { EmptyState } from '../empty-state'
+import { ToastProvider, useToast } from '../toast'
+import { ConfirmDialog } from '../confirm-dialog'
 import { Calendar } from 'lucide-react'
 
 describe('UI Primitives Suite', () => {
@@ -98,6 +100,57 @@ describe('UI Primitives Suite', () => {
       const button = screen.getByRole('button', { name: /crear nuevo/i })
       fireEvent.click(button)
       expect(handleClick).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('ToastProvider & useToast', () => {
+    function ToastTrigger() {
+      const { toast } = useToast()
+      return (
+        <button type="button" onClick={() => toast('Operación completada', 'success')}>
+          Disparar toast
+        </button>
+      )
+    }
+
+    it('renders and dismisses toast notifications via context', () => {
+      render(
+        <ToastProvider>
+          <ToastTrigger />
+        </ToastProvider>
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /disparar toast/i }))
+      expect(screen.getByText('Operación completada')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /cerrar notificación/i }))
+      expect(screen.queryByText('Operación completada')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('ConfirmDialog', () => {
+    it('renders dialog and invokes confirm/cancel callbacks', () => {
+      const onConfirm = vi.fn()
+      const onCancel = vi.fn()
+
+      render(
+        <ConfirmDialog
+          open={true}
+          title="Vaciar historial"
+          description="Esta acción no se puede deshacer."
+          confirmLabel="Vaciar"
+          variant="danger"
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      )
+
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }))
+      expect(onConfirm).toHaveBeenCalledTimes(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(onCancel).toHaveBeenCalledTimes(1)
     })
   })
 })
