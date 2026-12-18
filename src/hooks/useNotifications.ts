@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createClient, getCleanChannel } from '@/lib/supabase/client'
+import { NEW_NOTIFICATION_EVENT } from '@/lib/notifications/presentation'
 import {
   getUnreadNotificationsAction,
   markNotificationAsReadAction,
@@ -128,7 +129,7 @@ export function useNotifications(profileId: string | null) {
 
                 // Disparar evento global en window para efectos de sonido/animación
                 if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new CustomEvent('pf:new_notification', { detail: newNotif }))
+                  window.dispatchEvent(new CustomEvent(NEW_NOTIFICATION_EVENT, { detail: newNotif }))
                 }
               }
             } else if (eventType === 'UPDATE') {

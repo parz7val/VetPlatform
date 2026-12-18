@@ -270,9 +270,9 @@ export default function AppointmentConfirmedToast() {
       `}</style>
 
       <div className="vp-appt-toast" role="alertdialog" aria-label="Cita confirmada">
-        {/* Green header strip */}
+        {/* Header strip */}
         <div style={{
-          background: 'linear-gradient(135deg,#16a34a,#15803d)',
+          background: 'linear-gradient(135deg, var(--vp-success-fg), var(--vp-brand-dark))',
           padding: '14px 16px 12px',
           display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
         }}>
@@ -321,7 +321,7 @@ export default function AppointmentConfirmedToast() {
                 style={{
                   flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                   padding: '11px 12px', borderRadius: 12, textDecoration: 'none',
-                  background: 'var(--vp-coral,#3ba99c)', color: '#fff',
+                  background: 'var(--vp-brand)', color: '#fff',
                   fontSize: 13, fontWeight: 700,
                 }}
               >
@@ -351,7 +351,7 @@ export default function AppointmentConfirmedToast() {
                 style={{
                   flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                   padding: '11px 12px', borderRadius: 12, textDecoration: 'none',
-                  background: 'var(--vp-coral,#3ba99c)', color: '#fff',
+                  background: 'var(--vp-brand)', color: '#fff',
                   fontSize: 13, fontWeight: 700,
                 }}
               >

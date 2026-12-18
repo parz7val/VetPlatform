@@ -7,7 +7,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 10;
+  z-index: 30;
   width: 220px;
   background: var(--vp-white, #fff);
   border-right: 1px solid var(--vp-border, #f1f5f9);

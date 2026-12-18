@@ -2,20 +2,19 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import { usePathname } from 'next/navigation'
-import { FileText, BookOpen, Shield, X } from 'lucide-react'
+import { FileText, BookOpen, Shield } from 'lucide-react'
 import type { PetFile, Prescription } from '@/types'
 import type {
   SubTabKey,
   InformesFilter,
   InsuranceSubTab,
-  ToastItem,
   CombinedInformeItem,
 } from './docs/types'
 import { DocsInformesView } from './docs/DocsInformesView'
 import { DocsFolderView } from './docs/DocsFolderView'
 import { UploadDocModal } from './docs/UploadDocModal'
-
-let toastIdCounter = 0
+import { useToast } from '@/components/ui/toast'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 const SUB_TABS = [
   { key: 'informes' as const, label: 'Informes Médicos', Icon: FileText },
@@ -44,8 +43,10 @@ export default function PetDocsTab({
 
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [loadingPrescriptions, setLoadingPrescriptions] = useState(false)
-  const [toasts, setToasts] = useState<ToastItem[]>([])
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
+  const [prescriptionToVoid, setPrescriptionToVoid] = useState<string | null>(null)
+  const [voidingPrescription, setVoidingPrescription] = useState(false)
+  const { toast } = useToast()
 
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [uploadCategory, setUploadCategory] = useState('passport')
@@ -75,25 +76,19 @@ export default function PetDocsTab({
   }, [activeSubTab, petId])
 
   const addToast = (message: string, type: 'success' | 'error' = 'success') => {
-    const id = String(++toastIdCounter)
-    setToasts((prev) => [...prev, { id, message, type }])
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
-    }, 4000)
+    toast(message, type)
   }
 
   const handleAnularClick = async (prescriptionId: string) => {
     setOpenDropdownId(null)
-    if (
-      !window.confirm(
-        '¿Estás seguro de que deseas anular esta receta? Esta acción no se puede deshacer.'
-      )
-    ) {
-      return
-    }
+    setPrescriptionToVoid(prescriptionId)
+  }
 
+  const confirmAnularPrescription = async () => {
+    if (!prescriptionToVoid) return
+    setVoidingPrescription(true)
     try {
-      const res = await fetch(`/api/vet/prescriptions?id=${prescriptionId}`, {
+      const res = await fetch(`/api/vet/prescriptions?id=${encodeURIComponent(prescriptionToVoid)}`, {
         method: 'DELETE',
       })
 
@@ -103,10 +98,13 @@ export default function PetDocsTab({
         return
       }
 
-      setPrescriptions((prev) => prev.filter((p) => p.id !== prescriptionId))
+      setPrescriptions((prev) => prev.filter((p) => p.id !== prescriptionToVoid))
+      setPrescriptionToVoid(null)
       addToast('Receta anulada con éxito', 'success')
     } catch {
       addToast('Error de conexión al anular la receta', 'error')
+    } finally {
+      setVoidingPrescription(false)
     }
   }
 
@@ -249,28 +247,16 @@ export default function PetDocsTab({
         }}
       />
 
-      {/* Toasts List */}
-      <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto p-4 rounded-xl shadow-lg border text-sm font-semibold flex items-center justify-between gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-4 ${
-              t.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border-rose-200'
-            }`}
-          >
-            <span>{t.message}</span>
-            <button
-              type="button"
-              onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              className="text-current opacity-60 hover:opacity-100 transition-opacity border-none bg-transparent cursor-pointer p-0"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ))}
-      </div>
+      <ConfirmDialog
+        open={Boolean(prescriptionToVoid)}
+        title="Anular receta médica"
+        description="¿Estás seguro de que deseas anular esta receta? Esta acción no se puede deshacer."
+        confirmLabel="Anular receta"
+        variant="danger"
+        loading={voidingPrescription}
+        onConfirm={confirmAnularPrescription}
+        onCancel={() => setPrescriptionToVoid(null)}
+      />
     </>
   )
 }

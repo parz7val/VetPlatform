@@ -13,13 +13,13 @@ import type {
   ColleagueProfile,
   TeamClientPageProps,
   VetGroup,
-  ToastMessage,
 } from './types'
 import { ProfileModal } from './components/ProfileModal'
 import { CreateGroupModal } from './components/CreateGroupModal'
 import { TeamDirectoryView } from './components/TeamDirectoryView'
 import { TeamSearchView } from './components/TeamSearchView'
-import { TeamToastList } from './components/TeamToastList'
+import { useToast } from '@/components/ui/toast'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 export default function TeamClientPage({
   initialColleagues,
@@ -71,13 +71,15 @@ export default function TeamClientPage({
     localStorage.setItem('vet_team_groups', JSON.stringify(newGroups))
   }
 
-  /* Toasts */
-  const [toasts, setToasts] = useState<ToastMessage[]>([])
-  const addToast = (message: string, type: 'success' | 'error' = 'success') => {
-    const id = Math.random().toString(36).substring(2, 9)
-    setToasts((prev) => [...prev, { id, message, type }])
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000)
-  }
+  /* Group to delete confirmation */
+  const [groupToDelete, setGroupToDelete] = useState<VetGroup | null>(null)
+  const { toast } = useToast()
+  const addToast = useCallback(
+    (message: string, type: 'success' | 'error' = 'success') => {
+      toast(message, type)
+    },
+    [toast]
+  )
 
   /* Debounced search */
   const doSearch = useCallback(
@@ -175,10 +177,14 @@ export default function TeamClientPage({
   }
 
   const handleDeleteGroup = (group: VetGroup) => {
-    if (confirm(`¿Estás seguro de que deseas eliminar el grupo "${group.name}"?`)) {
-      saveGroups(groups.filter((x) => x.id !== group.id))
-      addToast(`Grupo "${group.name}" eliminado`, 'success')
-    }
+    setGroupToDelete(group)
+  }
+
+  const confirmDeleteGroup = () => {
+    if (!groupToDelete) return
+    saveGroups(groups.filter((x) => x.id !== groupToDelete.id))
+    addToast(`Grupo "${groupToDelete.name}" eliminado`, 'success')
+    setGroupToDelete(null)
   }
 
   const handleGroupChat = (group: VetGroup) => {
@@ -374,10 +380,19 @@ export default function TeamClientPage({
         onCreateGroup={handleCreateGroup}
       />
 
-      {/* Toasts */}
-      <TeamToastList
-        toasts={toasts}
-        onRemoveToast={(id) => setToasts((p) => p.filter((x) => x.id !== id))}
+      {/* Group Delete Confirmation */}
+      <ConfirmDialog
+        open={Boolean(groupToDelete)}
+        title="Eliminar grupo de trabajo"
+        description={
+          groupToDelete
+            ? `Se eliminará el grupo "${groupToDelete.name}" de tus accesos locales.`
+            : ''
+        }
+        confirmLabel="Eliminar"
+        variant="danger"
+        onConfirm={confirmDeleteGroup}
+        onCancel={() => setGroupToDelete(null)}
       />
     </>
   )
