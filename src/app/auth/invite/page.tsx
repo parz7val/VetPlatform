@@ -242,10 +242,10 @@ function InviteForm() {
                     textAlign: 'center',
                     fontFamily: 'monospace',
                     borderRadius: '12px',
-                    border: `2px solid ${pinError ? '#3ba99c' : 'var(--vp-border)'}`,
+                    border: `2px solid ${pinError ? 'var(--vp-danger-fg)' : 'var(--vp-border)'}`,
                     outline: 'none',
                     color: 'var(--vp-ink)',
-                    background: pinError ? '#fff0f0' : '#fff',
+                    background: pinError ? 'var(--vp-danger)' : 'var(--vp-white)',
                     transition: 'border-color 0.15s',
                   }}
                   onFocus={e => { if (!pinError) e.currentTarget.style.borderColor = 'var(--vp-coral)' }}

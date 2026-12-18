@@ -2,7 +2,7 @@
 name: petfhans-architecture-bff
 description: >-
   Enforces Petfhans Platform's BFF (Backend-For-Frontend) layering, Anti-Monolith
-  component standards (max 250-300 lines), custom UI primitives (PfSelect), async
+  component standards (max 250-300 lines), custom UI primitives (VpSelect), async
   AbortController hygiene, and coral branding invariants. Use when creating or
   modifying React components, Server Actions, Route Handlers, or service layers.
 license: MIT
@@ -86,9 +86,9 @@ useEffect(() => {
 ## 4. UI Primitives & Design System Invariants
 
 1. **Never use native `<select>`**:
-   Always use `<PfSelect>` from `@/components/shared/PfSelect`. Native OS selects break design consistency.
-2. **Official Coral Branding**:
-   Always use `var(--pf-coral)` for primary UI actions (headers, CTA buttons, active tabs, highlights). Never invent teal or arbitrary colors from external screenshots.
+   Always use `<VpSelect>` from `@/components/shared/VpSelect`. Native OS selects break design consistency.
+2. **Official Brand Token**:
+   Always use `var(--vp-brand)` (or its backwards-compatible alias `var(--vp-coral)`) for primary UI actions (headers, CTA buttons, active tabs, highlights). Never hardcode arbitrary colors.
 3. **Mobile-First Responsiveness**:
    Design interfaces mobile-first using Tailwind CSS tokens and layout utilities.
 
@@ -99,7 +99,7 @@ useEffect(() => {
 Before finishing any task touching UI or BFF routes:
 - [ ] No client component imports `@/lib/supabase/*`.
 - [ ] No component exceeds ~300 lines.
-- [ ] Form dropdowns use `<PfSelect>`.
-- [ ] Primary buttons and active states use `var(--pf-coral)`.
+- [ ] Form dropdowns use `<VpSelect>`.
+- [ ] Primary buttons and active states use `var(--vp-brand)` (or `var(--vp-coral)`).
 - [ ] `npx tsc --noEmit` returns 0 errors.
 - [ ] `npm run lint` returns 0 errors.

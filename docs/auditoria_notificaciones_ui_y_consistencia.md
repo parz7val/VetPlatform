@@ -1,8 +1,8 @@
 # Auditoría de Notificaciones: Consistencia de UI, Design System y Arquitectura
 
 **Fecha:** 2026-12-17  
-**Alcance:** `src/lib/notifications/`, `src/services/notifications*.ts`, `src/hooks/useNotifications*.ts`, `src/components/owner/DirectorioNotificationsBell.tsx`, `src/components/owner/AppointmentConfirmedToast.tsx`, `src/app/owner/notifications/`, `src/components/vet/nav/`, toasts locales y correos en `src/lib/email.ts` / `src/services/outbox/handlers.ts`  
-**Estado:** Funcional en entregas base, pero con asimetría de roles, duplicación de estilos y fragmentación de toasts
+**Alcance:** `src/lib/notifications/`, `src/services/notifications*.ts`, `src/hooks/useNotifications*.ts`, `src/components/shared/NotificationsBell.tsx`, `src/components/shared/NotificationsHistoryView.tsx`, `src/components/owner/DirectorioNotificationsBell.tsx`, `src/components/owner/AppointmentConfirmedToast.tsx`, `src/app/owner/notifications/`, `src/app/vet/(protected)/notifications/`, `src/components/vet/nav/`, `src/components/ui/toast.tsx`  
+**Estado:** Unificación de UI, presentación, historial cross-rol y sistema global de toasts implementada (pendiente únicamente migrar el polling de `AppointmentConfirmedToast` a Realtime si se desea un solo canal de transporte)
 
 ---
 
@@ -52,16 +52,18 @@ No existe un proveedor único de toasts en el Design System (`src/components/ui/
 
 ---
 
-## 3. Plan de Unificación (Para Consistencia Global del Proyecto)
+## 3. Avance de Unificación Aplicado (2026-12-17)
 
-1. **Unificar taxonomía y estilos de notificaciones:**
-   - Extraer `getNotificationMeta(type)` a un módulo único en `src/lib/notifications/presentation.ts` (consumido por campana, historial y futuras vistas vet), mapeando cada tipo a tokens `--vp-*` (`--vp-success*`, `--vp-warning*`, `--vp-danger*`, `--vp-info*`, `--vp-brand*`).
-2. **Crear primitivo único de Toast en `src/components/ui/`:**
-   - Unificar `TeamToastList`, `WizardContainer` (`errorToast`), `ProductBuyBox`, `PrescriptionShareClient` y `PetDocsTab` bajo un único `<Toaster>` / `useToast()` estilizado con tokens `--vp-*`.
-   - Evaluar conectar `AppointmentConfirmedToast` al evento Realtime de `appointment_confirmed` (eliminando el polling de 20s) y estilizarlo con tokens del sistema.
-3. **Cerrar la brecha de rol Veterinario:**
-   - Exponer una campana reutilizable (`NotificationsBell` en `src/components/shared/`) parametrizada por rol/ruta de historial, reutilizando `useNotifications(profileId)` para `owner` y `veterinarian`.
-4. **Limpieza de UX, accesibilidad y nomenclatura:**
-   - Añadir `aria-label`, `aria-expanded` y `aria-haspopup` al trigger de la campana.
-   - Sustituir `confirm(...)` en `NotificationsHistoryClient.tsx` por un diálogo de confirmación del Design System.
-   - Normalizar `pf:new_notification` a `vp:new_notification` dentro de la migración de prefijos.
+1. **Presentación única (`src/lib/notifications/presentation.ts`):**
+   - `getNotificationMeta(type)` e `isUrgentNotificationType(type)` consolidan el mapeo de todos los `NOTIFICATION_TYPES` usando tokens `--vp-*` (`--vp-success*`, `--vp-danger*`, `--vp-warning*`, `--vp-info*`, `--vp-brand*`), eliminando la duplicación previa entre `DirectorioNotificationsBell.tsx` y `NotificationsHistoryClient.tsx`.
+2. **Campana e historial compartidos entre Owner y Veterinario:**
+   - Creados `src/components/shared/NotificationsBell.tsx` (con `aria-label`, `aria-expanded`, `aria-haspopup="menu"`, cierre por `Escape` y soporte `align="left" | "right"`) y `src/components/shared/NotificationsHistoryView.tsx` (con `ConfirmDialog`, `EmptyState` y `useToast`).
+   - Integrada la campana en `VetDesktopSidebar.tsx` y `VetMobileHeader.tsx` vía `VetLayout.tsx`, junto con la ruta `/vet/notifications` (`src/app/vet/(protected)/notifications/page.tsx`) y el endpoint compartido `/api/notifications` (`src/app/api/notifications/route.ts`).
+   - `DirectorioNotificationsBell.tsx` y `NotificationsHistoryClient.tsx` quedaron como wrappers compatibles hacia los componentes compartidos.
+3. **Sistema global de Toasts (`src/components/ui/toast.tsx`):**
+   - Migrados `TeamClientPage.tsx` (eliminado `TeamToastList.tsx`), `WizardContainer.tsx`, `PetDocsTab.tsx`, `PrescriptionShareClient.tsx` y `ProductBuyBox.tsx` hacia `useToast()` + `ConfirmDialog`.
+   - `AppointmentConfirmedToast.tsx` actualizado para consumir tokens `--vp-success-fg`, `--vp-brand-dark` y `--vp-brand`.
+   - Normalizado el evento de notificación en `useNotifications.ts` a `vp:new_notification`.
+
+### Pendiente Opcional
+- Evaluar reemplazar el polling HTTP de 20s en `AppointmentConfirmedToast.tsx` por escucha directa del evento Realtime `appointment_confirmed` si se requiere eliminar la petición periódica a `/api/owner/appointments/recent-confirmed`.

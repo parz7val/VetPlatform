@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-17  
 **Alcance:** `src/app/globals.css`, `src/app/layout.tsx`, `components.json`, `src/components/ui/`, `src/components/shared/`, reglas en `.agents/` y consumo en `src/`  
-**Estado:** No conforme como sistema unificado (coexistencia de dos capas de tokens y primitivos fragmentados)
+**Estado:** Unificación de cimientos ejecutada (tokens, tipografía, selects y primitivos de notificación cerrados; pendiente únicamente migración progresiva de `<style>` inline y definición de `.dark` / `ClinicBranding`)
 
 ---
 
@@ -58,17 +58,20 @@ Se concentran en 15 archivos:
 
 ---
 
-## 3. Plan de Consistencia Recomendado
+## 3. Avance de Unificación Aplicado (2026-12-17)
 
-1. **Fuente única de tokens (`globals.css` + `layout.tsx`):**
-   - Vincular `--primary` de shadcn a `var(--vp-brand)` (y `--ring` a `var(--vp-brand-soft)` / `var(--vp-brand)`), o consolidar sobre una sola familia de primitivos.
-   - Migrar Google Fonts (`Bricolage Grotesque` y `DM Sans`) a `next/font/google` en `src/app/layout.tsx` y corregir `--font-sans` en `globals.css`.
-2. **Consolidación de selects y reglas:**
-   - Migrar los 28 `<select>` nativos a `VpSelect` (o `ui/select` si se unifica sobre Base UI).
-   - Descomponer `src/components/shared/VpSelect.tsx` por debajo de 350 líneas para retirarlo de `KNOWN_LEGACY_MONOLITHS`.
-   - Actualizar `.agents/rules/pf-select.md` y `.agents/skills/petfhans-architecture-bff/SKILL.md` para reflejar `VpSelect` y `--vp-brand` en lugar de `PfSelect` y `--pf-coral`.
-3. **Erradicación de colores hardcoded:**
-   - Reemplazar las 79 ocurrencias de `#3ba99c`, 10 de `#21897e` y 11 hexes coral heredados por tokens CSS (`var(--vp-brand)`, `var(--vp-brand-dark)`) o clases Tailwind (`bg-vp-brand`, `text-vp-brand`).
-4. **Higiene de estilos y alcance de tema:**
-   - Migrar progresivamente los 94 bloques `<style>` inline a Tailwind o módulos CSS compartidos.
-   - Definir explícitamente si `ClinicBranding` y el soporte `.dark` se implementan sobre `--vp-*` o se retiran para evitar falsas expectativas.
+1. **Fuente única de tokens y tipografía (`src/app/globals.css`, `src/app/layout.tsx`):**
+   - `--primary` y `--ring` de shadcn quedaron mapeados a `var(--vp-brand)` y `--border`/`--input` a `var(--vp-border)`/`var(--vp-border-md)`.
+   - `Bricolage_Grotesque` y `DM_Sans` se cargan con `next/font/google` en `src/app/layout.tsx` mediante `--font-vp-display` y `--font-vp-body`, eliminando el `@import url(...)` bloqueante y la referencia circular de `--font-sans`.
+   - Añadido `@keyframes vp-slide-up` en `src/app/globals.css`.
+2. **Primitivos faltantes (`src/components/ui/`):**
+   - Añadidos `src/components/ui/toast.tsx` (`ToastProvider`, `useToast`) montado globalmente en `src/app/layout.tsx` y `src/components/ui/confirm-dialog.tsx` (`ConfirmDialog`).
+3. **Consolidación de selects y reglas:**
+   - Descompuesto `src/components/shared/VpSelect.tsx` (<280 líneas, retirado de `KNOWN_LEGACY_MONOLITHS`) en `src/components/shared/vp-select/types.ts` y `VpSelectDropdown.tsx`.
+   - Migrados los `28` `<select>` nativos en los `16` archivos hacia `<VpSelect>` (`0` elementos `<select>` nativos restantes en `src/`).
+   - Actualizadas `.agents/rules/pf-select.md`, `.agents/rules/skill-router.md` y `.agents/skills/petfhans-architecture-bff/SKILL.md` a `VpSelect` y `var(--vp-brand)`.
+   - Reemplazados hexes heredados `#fff0f0` en componentes de UI (`DocCard.tsx`, `invite/page.tsx`, `PrimaryVetSelect.tsx`, `global-error.tsx`).
+
+### Pendientes Residuales de Medio Plazo
+- Migrar progresivamente los bloques `<style>` inline a utilidades Tailwind / módulos CSS compartidos y sustituir `#3ba99c` en componentes UI (manteniendo hexes literales únicamente en plantillas HTML de email / PDF / Canvas).
+- Definir explícitamente si `ClinicBranding` y `.dark` se implementan sobre `--vp-*` o se retiran.
