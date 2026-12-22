@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import fs from 'fs'
 import jpeg from 'jpeg-js'
+import { PNG } from 'pngjs'
 import { processUnifiedOcr, clearAgentRowCache } from '../unified-ocr.service'
 
 vi.mock('@/lib/supabase/admin', () => ({
@@ -30,6 +30,28 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { callAIProvider } from '@/lib/ai-provider'
 import { getUserAiQuotaAndUsage } from '@/services/ai/ai-usage.service'
 
+/**
+ * Genera un PNG determinista con un hotspot saturado en el centro que
+ * reproduce un reflejo de flash. Evita depender de ficheros binarios
+ * externos (el benchmark local vive fuera del repo y no existe en CI).
+ */
+function buildFlashGlarePng(width = 1200, height = 900): Buffer {
+  const png = new PNG({ width, height })
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (width * y + x) << 2
+      const inHotspot =
+        x >= width * 0.4 && x <= width * 0.6 && y >= height * 0.3 && y <= height * 0.7
+      const value = inHotspot ? 255 : 180
+      png.data[i] = value
+      png.data[i + 1] = value
+      png.data[i + 2] = value
+      png.data[i + 3] = 255
+    }
+  }
+  return PNG.sync.write(png)
+}
+
 describe('Unified OCR Service', () => {
   const mockStorageDownload = vi.fn()
   const mockInsertSingle = vi.fn()
@@ -37,14 +59,24 @@ describe('Unified OCR Service', () => {
   const mockFrom = vi.fn()
   const validMockJpeg = jpeg.encode({ data: Buffer.alloc(1200 * 900 * 4, 200), width: 1200, height: 900 }, 80).data
   const validBase64Jpeg = 'data:image/jpeg;base64,' + validMockJpeg.toString('base64')
+  // `Buffer#buffer` puede apuntar a un pool compartido (64 KB) con un
+  // `byteOffset` distinto de 0, según el historial de asignaciones del proceso.
+  // `Buffer.from(arrayBuffer)` copia el pool entero, así que el servicio
+  // recibía basura antes del JPEG y rechazaba la imagen como corrupta.
+  // Copiar solo los bytes propios del JPEG hace el test determinista.
+  const validMockJpegArrayBuffer = Uint8Array.from(validMockJpeg).buffer as ArrayBuffer
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // `mockResolvedValueOnce` encolado por un test fallido se filtra al
+    // siguiente; `clearAllMocks` no vacía esas colas, `mockReset` sí.
+    vi.mocked(callAIProvider).mockReset()
+    mockStorageDownload.mockReset()
     clearAgentRowCache()
 
     mockStorageDownload.mockResolvedValue({
       data: {
-        arrayBuffer: vi.fn().mockResolvedValue(validMockJpeg.buffer),
+        arrayBuffer: vi.fn().mockResolvedValue(validMockJpegArrayBuffer),
         type: 'image/jpeg',
       },
       error: null,
@@ -338,7 +370,7 @@ describe('Unified OCR Service', () => {
   })
 
   it('rejects degraded image with flash reflection via pre-flight gate with 422 status and 0 AI tokens', async () => {
-    const m6Buffer = fs.readFileSync('/home/parz7val/.gemini/antigravity-cli/brain/01a95314-b196-4575-a731-0f27569a949a/ocr_benchmark_dataset/06_muestra_degradada.png')
+    const m6Buffer = buildFlashGlarePng()
     const m6Base64 = 'data:image/png;base64,' + m6Buffer.toString('base64')
 
     try {
