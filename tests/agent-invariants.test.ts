@@ -66,7 +66,6 @@ describe('Architectural Invariants & Governance (AGENTS.md)', () => {
   describe('2. Anti-Monolith Architecture: Component Line Limits & Legacy Debt Tracking', () => {
     // Known pre-existing monolithic legacy components recorded during ADR 003 audit
     const KNOWN_LEGACY_MONOLITHS = new Set([
-      'src/components/admin/PromoBannersManager.tsx',
       'src/components/admin/store/AdminStoreClient.tsx',
       'src/components/admin/store/EditProductForm.tsx',
       'src/components/agents-ui/agent-audio-visualizer-aura.tsx',
@@ -76,22 +75,16 @@ describe('Architectural Invariants & Governance (AGENTS.md)', () => {
       'src/components/owner/AppointmentConfirmedToast.tsx',
       'src/components/owner/appointments/AppointmentsRightSidebar.tsx',
       'src/components/owner/OwnerConversationThread.tsx',
-      'src/components/owner/OwnerPetView.tsx',
       'src/components/owner/OwnerTopHeader.tsx',
       'src/components/owner/PetGallery.tsx',
       'src/components/owner/PrimaryVetSelect.tsx',
       'src/components/owner/appointment-flow/StepImmediateLocator.tsx',
-      'src/components/owner/appointments/AppointmentsClientLayout.tsx',
       'src/components/owner/calendar/AppointmentDetail.tsx',
       'src/components/owner/dashboard/PetSummaryWidget.tsx',
       'src/components/owner/pets/LaikaPromoCard.tsx',
-      'src/components/owner/pets/PetInfoCard.tsx',
       'src/components/owner/pets/PetVaccinesTracker.tsx',
       'src/components/owner/tabs/PetDocsTab.tsx',
       'src/components/shared/CatalogClient.tsx',
-      'src/components/shared/FluidImageViewer.tsx',
-      'src/components/shared/VpSelect.tsx',
-      'src/components/vet/AiFloatingWidget.tsx',
       'src/components/vet/LocationPicker.tsx',
       'src/components/vet/agenda/AgendaHome.tsx',
       'src/components/vet/agenda/NewAppointmentModal.tsx',
@@ -114,7 +107,6 @@ describe('Architectural Invariants & Governance (AGENTS.md)', () => {
       'src/components/video/FloatingVideoOverlay.tsx',
       'src/components/video/JitsiRoom.tsx',
       'src/components/video/TutorVideoCallView.tsx',
-      'src/components/video/VideoRoom.tsx',
     ])
 
     it('should not allow newly introduced components to exceed 350 lines (Anti-Monolith rule)', () => {

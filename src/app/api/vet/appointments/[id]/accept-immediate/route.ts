@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { insertNotification } from '@/lib/notifications/insert'
 import { NOTIFICATION_TYPES } from '@/lib/notifications/constants'
 import { publishAppointmentConfirmed } from '@/lib/pubsub/appointmentPublisher'
+import { getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +57,8 @@ export async function POST(
     return NextResponse.json({ error: `La cita ya no está disponible (estado: ${appt.status})` }, { status: 409 })
   }
 
-  const nowIso = new Date().toISOString()
+  const now = new Date()
+  const nowIso = now.toISOString()
 
   // 1. Si está en pending, actualizar estado de la cita a 'confirmed' y asignar el veterinario (bloqueo atómico)
   if (appt.status === 'pending') {
@@ -114,8 +116,8 @@ export async function POST(
   // 3. Notificar al tutor que el vet aceptó la atención inmediata
   if (appt.owner_id) {
     const petName = (appt.pets as { name?: string } | null)?.name ?? 'tu mascota'
-    const todayStr = appt.appointment_date || nowIso.split('T')[0]
-    const nowTime = appt.appointment_time || new Date().toTimeString().slice(0, 5)
+    const todayStr = appt.appointment_date || getLocalDateString(now, 'Europe/Madrid')
+    const nowTime = appt.appointment_time || getLocalTimeString(now, 'Europe/Madrid')
 
     await insertNotification(admin, {
       recipient_id: appt.owner_id,

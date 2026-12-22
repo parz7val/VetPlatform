@@ -6,6 +6,7 @@ import JitsiRoom from '@/components/video/JitsiRoom'
 import WebRTCRoom from '@/components/video/WebRTCRoom'
 import TutorVideoCallView from '@/components/video/TutorVideoCallView'
 import { RatingModal } from '@/components/video/WebRTCRoom'
+import { formatDate } from '@/lib/utils/date'
 
 interface OwnerCallRoomOverlayProps {
   openRoom: boolean
@@ -64,7 +65,7 @@ export default function OwnerCallRoomOverlay({
 
   const cleanApptDate = incomingCallAppt?.appointment_date ? String(incomingCallAppt.appointment_date).split('T')[0] : null
   const callDateLabel = cleanApptDate
-    ? `${new Date(`${cleanApptDate}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${(incomingCallAppt?.appointment_time || '').slice(0, 5)}`
+    ? `${formatDate(cleanApptDate, 'full')} · ${(incomingCallAppt?.appointment_time || '').slice(0, 5)}`
     : undefined
 
   return (

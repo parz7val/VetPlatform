@@ -1,20 +1,26 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getUserAndProfile } from '@/lib/server-cache'
-import { formatDbError } from '@/lib/errors/db-error'
 import { getPlatformCurrency } from '@/lib/utils/currency'
-import { getStripeClient } from '@/lib/stripe'
-import { checkoutSchema, type BookingPaymentIntentResult } from './types'
+import { createStripeCheckoutSession, createStripePaymentIntent } from '@/services/stripe'
+import { checkoutSchema, type BookingPaymentIntentResult, type ProcessCheckoutResult } from './types'
 import { calculateAppointmentSnapshotTotal } from './billing-helpers'
+import {
+  ensurePendingAppointmentInvoice,
+  findAppointmentInvoice,
+  rollbackPendingInvoice,
+  type AppointmentServiceSnapshot,
+} from './invoice-drafts.service'
+import { executeSimulatedCheckout } from './simulated-checkout.service'
 
 /**
  * Procesamiento adaptativo de checkout:
  *  - Tester (is_tester=true) o cita gratuita: bypass Stripe, marca pago como 'paid' directamente.
- *  - Producción: llama a Stripe con AbortSignal.timeout(8000) y rollback automático ante fallo.
+ *  - Producción: crea Checkout Session vía `@/services/stripe` con timeout y rollback automático.
  *
  * CRÍTICO: el monto SIEMPRE se recalcula desde DB (snapshot), nunca del cliente.
  */
-export async function processCheckout(data: unknown) {
+export async function processCheckout(data: unknown): Promise<ProcessCheckoutResult> {
   try {
     const { user, profile } = await getUserAndProfile()
     if (!user || !profile) return { success: false, error: 'No autorizado' }
@@ -61,15 +67,16 @@ export async function processCheckout(data: unknown) {
       return { success: false, error: 'No se encontraron servicios para facturar en esta cita' }
     }
 
-    const inactiveService = servicesData.find((s: any) => s.medical_services?.is_active === false)
+    const typedServices = servicesData as unknown as AppointmentServiceSnapshot[]
+    const inactiveService = typedServices.find((s) => s.medical_services?.is_active === false)
     if (inactiveService) {
       return {
         success: false,
-        error: `El servicio '${(inactiveService.medical_services as any)?.name || 'clínico'}' ya no está activo en el catálogo del veterinario. No se puede procesar el pago.`,
+        error: `El servicio '${inactiveService.medical_services?.name || 'clínico'}' ya no está activo en el catálogo del veterinario. No se puede procesar el pago.`,
       }
     }
 
-    const { realTotalCents, realTotal } = calculateAppointmentSnapshotTotal(servicesData as any)
+    const { realTotalCents, realTotal } = calculateAppointmentSnapshotTotal(typedServices)
 
     if (typeof validated.amount === 'number' && Math.abs(validated.amount - realTotal) > 0.01) {
       console.error(
@@ -77,7 +84,6 @@ export async function processCheckout(data: unknown) {
       )
     }
 
-    // A. MODO SEGURO / SIMULADO (ESTRICTAMENTE PARA TESTERS/SUPERADMINS O SERVICIOS GRATUITOS)
     const isTesterUser = profile.is_tester === true || profile.role === 'superadmin'
     const isBypassRequested = isTesterUser && (validated.paymentMethod === 'bypass' || validated.paymentMethod === 'tester')
     const isSafeSimulatedCheckout = (isTesterUser && (isBypassRequested || profile.is_tester === true)) || realTotalCents === 0
@@ -92,246 +98,63 @@ export async function processCheckout(data: unknown) {
       }
     }
 
-    // Recuperar factura existente
-    let existingInvoice: { id: string; invoice_number: number; status: string } | null = null
-    try {
-      const invQuery = admin.from('invoices')
-      if (invQuery && typeof invQuery.select === 'function') {
-        const { data: found } = await invQuery
-          .select('id, invoice_number, status')
-          .eq('appointment_id', appt.id)
-          .maybeSingle()
-
-        if (found) {
-          existingInvoice = found
-        }
-      }
-    } catch {
-      existingInvoice = null
-    }
+    const existingInvoice = await findAppointmentInvoice(admin, appt.id)
 
     if (isSafeSimulatedCheckout) {
-      let invoice: { id: string } | null = null
-      if (existingInvoice) {
-        const { data: updatedInv, error: invUpdateErr } = await admin
-          .from('invoices')
-          .update({ status: 'paid' })
-          .eq('id', existingInvoice.id)
-          .select('id')
-          .single()
+      return executeSimulatedCheckout(admin, {
+        appointmentId: appt.id,
+        vetId: appt.vet_id,
+        realTotal,
+        paymentMethod: validated.paymentMethod,
+        idempotencyKey: validated.idempotencyKey,
+        servicesData: typedServices,
+        existingInvoice,
+      })
+    }
 
-        if (invUpdateErr) {
-          console.error('[processCheckout] Error updating invoice in test mode:', invUpdateErr)
-          return { success: false, error: 'Error al actualizar la factura existente' }
-        }
-        invoice = updatedInv
-      } else {
-        let retries = 3;
-        let newInvoice = null;
-        let invCreateErr = null;
+    // Camino Producción (Stripe Checkout Session)
+    const newlyCreatedPendingInvoiceId = await ensurePendingAppointmentInvoice(admin, {
+      appointmentId: appt.id,
+      vetId: appt.vet_id,
+      realTotal,
+      servicesData: typedServices,
+      existingInvoice,
+    })
 
-        while (retries > 0) {
-          const { data: maxInv } = await admin.from('invoices').select('invoice_number').eq('vet_id', appt.vet_id).order('invoice_number', { ascending: false }).limit(1).maybeSingle();
-          const currentNextNumber = (maxInv?.invoice_number || 0) + 1;
-
-          const { data: createdInvoice, error } = await admin
-            .from('invoices')
-            .insert({
-              appointment_id: appt.id,
-              vet_id: appt.vet_id,
-              invoice_number: currentNextNumber,
-              status: 'paid',
-              subtotal: realTotal,
-              tax_amount: 0,
-              total: realTotal,
-            })
-            .select('id')
-            .single()
-
-          if (error) {
-            if (error.code === '23505' || error.message?.includes('unique constraint')) {
-              retries--;
-              continue;
-            }
-            invCreateErr = error;
-            break;
-          }
-          newInvoice = createdInvoice;
-          break;
-        }
-
-        if (invCreateErr || !newInvoice) {
-          console.error('[processCheckout] Error creating invoice in test mode:', invCreateErr)
-          return { success: false, error: 'Error al generar la factura' }
-        }
-        invoice = newInvoice
-
-        const invoiceItemsToInsert = servicesData.map((s: any) => ({
-          invoice_id: newInvoice.id,
-          service_name: (s.medical_services as any)?.name || 'Consulta Médica Veterinaria',
-          unit_price: Number(s.price_snapshot),
-          quantity: 1,
-          total_price: Number(s.price_snapshot),
-          item_type: 'service',
-        }))
-
-        const { error: itemErr } = await admin
-          .from('invoice_items')
-          .insert(
-            invoiceItemsToInsert.length > 0
-              ? invoiceItemsToInsert
-              : [
-                  {
-                    invoice_id: newInvoice.id,
-                    service_name: 'Atención Médica Veterinaria',
-                    unit_price: realTotal,
-                    quantity: 1,
-                    total_price: realTotal,
-                    item_type: 'service',
-                  },
-                ]
-          )
-
-        if (itemErr) {
-          console.error('[processCheckout] Error creating invoice details, rolling back:', itemErr)
-          await admin.from('invoices').delete().eq('id', newInvoice.id).eq('vet_id', appt.vet_id)
-          return { success: false, error: 'Error al registrar detalles de la factura' }
-        }
-      }
-
-      if (!invoice) {
-        return { success: false, error: 'Error al recuperar o crear factura' }
-      }
-
-      const { data: newPayment, error: payErr } = await admin
-        .from('payments')
-        .insert({
-          invoice_id: invoice.id,
-          amount: realTotal,
-          payment_method: validated.paymentMethod ?? 'bypass',
-          gateway_reference_id: 'test-simulated-checkout',
-          idempotency_key: validated.idempotencyKey,
-          status: 'completed',
-        })
-        .select()
-        .single()
-
-      if (payErr) {
-        console.error('[processCheckout] Error creating payment, rolling back:', payErr)
-        await admin.from('invoices').delete().eq('id', invoice.id).eq('vet_id', appt.vet_id)
-        return { success: false, error: 'Error al registrar el pago' }
-      }
-
-      const apptConfirmQuery = admin
-        .from('appointments')
-        .update({ status: 'confirmed', updated_at: new Date().toISOString() })
-        .eq('id', appt.id)
-        .eq('vet_id', appt.vet_id)
-
-      const { data: updatedApptRows, error: apptConfirmErr } =
-        typeof (apptConfirmQuery as any)?.select === 'function'
-          ? await (apptConfirmQuery as any).select('id')
-          : await apptConfirmQuery
-
-      if (apptConfirmErr) {
-        console.error('[processCheckout] Error confirming appointment:', apptConfirmErr)
-        return { success: false, error: formatDbError(apptConfirmErr, 'Error al actualizar el estado de la cita') }
-      }
-
-      if (updatedApptRows && Array.isArray(updatedApptRows) && updatedApptRows.length === 0) {
-        return { success: false, error: 'Cita no encontrada o no se pudo confirmar' }
-      }
-
-      return { success: true, data: newPayment, message: 'Pago simulado y cita confirmada exitosamente' }
-    } else {
-      // B. CAMINO PRODUCCIÓN (STRIPE EN VIVO)
-      let newlyCreatedPendingInvoiceId: string | null = null;
-
-      if (!existingInvoice) {
-        const { data: newPendingInvoice, error: pendingInvErr } = await admin
-          .from('invoices')
-          .insert({
-            appointment_id: appt.id,
-            vet_id: appt.vet_id,
-            status: 'pending',
-            subtotal: realTotal,
-            tax_amount: 0,
-            total: realTotal,
-          })
-          .select('id')
-          .single()
-
-        if (!pendingInvErr && newPendingInvoice) {
-          newlyCreatedPendingInvoiceId = newPendingInvoice.id;
-          const invoiceItemsToInsert = servicesData.map((s: any) => ({
-            invoice_id: newPendingInvoice.id,
-            service_name: (s.medical_services as any)?.name || 'Consulta Médica Veterinaria',
-            unit_price: Number(s.price_snapshot),
-            quantity: 1,
-            total_price: Number(s.price_snapshot),
-            item_type: 'service',
-          }))
-
-          await admin.from('invoice_items').insert(
-            invoiceItemsToInsert.length > 0
-              ? invoiceItemsToInsert
-              : [
-                  {
-                    invoice_id: newPendingInvoice.id,
-                    service_name: 'Atención Médica Veterinaria',
-                    unit_price: realTotal,
-                    quantity: 1,
-                    total_price: realTotal,
-                    item_type: 'service',
-                  },
-                ]
-          )
-        }
-      }
-
-      try {
-        const stripe = getStripeClient()
-        const expiresAt = Math.floor(Date.now() / 1000) + 30 * 60
-        const session = await stripe.checkout.sessions.create(
-          {
-            line_items: [
-              {
-                price_data: {
-                  currency: getPlatformCurrency().toLowerCase(),
-                  product_data: {
-                    name: 'Atención Médica Veterinaria',
-                  },
-                  unit_amount: realTotalCents,
-                },
-                quantity: 1,
+    try {
+      const expiresAt = Math.floor(Date.now() / 1000) + 30 * 60
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+      const session = await createStripeCheckoutSession(
+        {
+          line_items: [
+            {
+              price_data: {
+                currency: getPlatformCurrency().toLowerCase(),
+                product_data: { name: 'Atención Médica Veterinaria' },
+                unit_amount: realTotalCents,
               },
-            ],
-            mode: 'payment',
-            expires_at: expiresAt,
-            success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/owner/appointments?new=true&session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/owner/appointments?cancelled=true`,
-            client_reference_id: appt.id,
-          },
-          {
-            timeout: 8000,
-          }
-        )
+              quantity: 1,
+            },
+          ],
+          mode: 'payment',
+          expires_at: expiresAt,
+          success_url: `${baseUrl}/owner/appointments?new=true&session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${baseUrl}/owner/appointments?cancelled=true`,
+          client_reference_id: appt.id,
+        },
+        { timeout: 8000 }
+      )
 
-        if (!session.url) {
-          console.error('[processCheckout] Stripe Checkout session created without URL')
-          return { success: false, error: 'La pasarela de pagos no devolvió una URL válida' }
-        }
-
-        return { success: true, stripeSessionId: session.id, stripeSessionUrl: session.url }
-      } catch (fetchErr: any) {
-        console.error('[processCheckout] Stripe connection failed or timed out:', fetchErr)
-        if (newlyCreatedPendingInvoiceId) {
-          console.log('[processCheckout] Rolling back orphan pending invoice:', newlyCreatedPendingInvoiceId);
-          await admin.from('invoice_items').delete().eq('invoice_id', newlyCreatedPendingInvoiceId);
-          await admin.from('invoices').delete().eq('id', newlyCreatedPendingInvoiceId);
-        }
-        return { success: false, error: 'Error de red o timeout al conectar con la pasarela de pagos' }
+      if (!session.url) {
+        console.error('[processCheckout] Stripe Checkout session created without URL')
+        return { success: false, error: 'La pasarela de pagos no devolvió una URL válida' }
       }
+
+      return { success: true, stripeSessionId: session.id, stripeSessionUrl: session.url }
+    } catch (fetchErr: any) {
+      console.error('[processCheckout] Stripe connection failed or timed out:', fetchErr)
+      await rollbackPendingInvoice(admin, newlyCreatedPendingInvoiceId)
+      return { success: false, error: 'Error de red o timeout al conectar con la pasarela de pagos' }
     }
   } catch (err: any) {
     console.error('[processCheckout] Error:', err)
@@ -342,8 +165,7 @@ export async function processCheckout(data: unknown) {
 /**
  * Crea un Stripe PaymentIntent para el flujo Embedded Elements (Flujo B).
  * Autentica al owner, verifica posesión de la cita (Anti-BOLA),
- * recalcula el monto server-side (Anti-Tampering) y retorna el client_secret
- * para que el frontend monte <PaymentElement>.
+ * recalcula el monto server-side (Anti-Tampering) y retorna el client_secret.
  */
 export async function createBookingPaymentIntent(appointmentId: string): Promise<BookingPaymentIntentResult> {
   try {
@@ -385,83 +207,35 @@ export async function createBookingPaymentIntent(appointmentId: string): Promise
       return { success: false, error: 'No se encontraron servicios para facturar en esta cita' }
     }
 
-    const inactiveService = servicesData.find((s: any) => s.medical_services?.is_active === false)
+    const typedServices = servicesData as unknown as AppointmentServiceSnapshot[]
+    const inactiveService = typedServices.find((s) => s.medical_services?.is_active === false)
     if (inactiveService) {
       return {
         success: false,
-        error: `El servicio '${(inactiveService.medical_services as any)?.name || 'clínico'}' ya no está activo. No se puede procesar el pago.`,
+        error: `El servicio '${inactiveService.medical_services?.name || 'clínico'}' ya no está activo. No se puede procesar el pago.`,
       }
     }
 
-    const { realTotalCents, realTotal } = calculateAppointmentSnapshotTotal(servicesData as any)
+    const { realTotalCents, realTotal } = calculateAppointmentSnapshotTotal(typedServices)
+    const existingInvoice = await findAppointmentInvoice(admin, appt.id)
 
-    // Asegurar o registrar factura preliminar en estado 'pending'
-    const { data: existingInvoice } = await admin
-      .from('invoices')
-      .select('id, status')
-      .eq('appointment_id', appt.id)
-      .maybeSingle()
-
-    let newlyCreatedPendingInvoiceId: string | null = null;
-
-    if (!existingInvoice) {
-      const { data: newPendingInvoice, error: pendingInvErr } = await admin
-        .from('invoices')
-        .insert({
-          appointment_id: appt.id,
-          vet_id: appt.vet_id,
-          status: 'pending',
-          subtotal: realTotal,
-          tax_amount: 0,
-          total: realTotal,
-        })
-        .select('id')
-        .maybeSingle()
-
-      if (!pendingInvErr && newPendingInvoice) {
-        newlyCreatedPendingInvoiceId = newPendingInvoice.id;
-        const invoiceItemsToInsert = servicesData.map((s: any) => ({
-          invoice_id: newPendingInvoice.id,
-          service_name: (s.medical_services as any)?.name || 'Consulta Médica Veterinaria',
-          unit_price: Number(s.price_snapshot),
-          quantity: 1,
-          total_price: Number(s.price_snapshot),
-          item_type: 'service',
-        }))
-
-        await admin.from('invoice_items').insert(
-          invoiceItemsToInsert.length > 0
-            ? invoiceItemsToInsert
-            : [
-                {
-                  invoice_id: newPendingInvoice.id,
-                  service_name: 'Atención Médica Veterinaria',
-                  unit_price: realTotal,
-                  quantity: 1,
-                  total_price: realTotal,
-                  item_type: 'service',
-                },
-              ]
-        )
-      }
-    } else if (existingInvoice.status === 'pending') {
-      await admin
-        .from('invoices')
-        .update({ subtotal: realTotal, total: realTotal })
-        .eq('id', existingInvoice.id)
-    }
+    const newlyCreatedPendingInvoiceId = await ensurePendingAppointmentInvoice(admin, {
+      appointmentId: appt.id,
+      vetId: appt.vet_id,
+      realTotal,
+      servicesData: typedServices,
+      existingInvoice,
+      syncExistingPendingTotal: true,
+    })
 
     const isTesterUser = profile.is_tester === true || profile.role === 'superadmin'
-
     if (isTesterUser || realTotalCents === 0) {
       return { success: true, isTester: true, amount: realTotal, currency: 'eur' }
     }
 
-    // Crear PaymentIntent con dynamic payment methods
-    let paymentIntent;
+    let paymentIntent
     try {
-      const stripe = getStripeClient()
-      paymentIntent = await stripe.paymentIntents.create(
+      paymentIntent = await createStripePaymentIntent(
         {
           amount: realTotalCents,
           currency: (process.env.STRIPE_CURRENCY ?? 'eur').toLowerCase(),
@@ -476,11 +250,7 @@ export async function createBookingPaymentIntent(appointmentId: string): Promise
       )
     } catch (stripeErr: any) {
       console.error('[createBookingPaymentIntent] Stripe error:', stripeErr.message)
-      if (newlyCreatedPendingInvoiceId) {
-        console.log('[createBookingPaymentIntent] Rolling back orphan pending invoice:', newlyCreatedPendingInvoiceId);
-        await admin.from('invoice_items').delete().eq('invoice_id', newlyCreatedPendingInvoiceId);
-        await admin.from('invoices').delete().eq('id', newlyCreatedPendingInvoiceId);
-      }
+      await rollbackPendingInvoice(admin, newlyCreatedPendingInvoiceId)
       return { success: false, error: 'Error de red o timeout al conectar con Stripe' }
     }
 

@@ -110,13 +110,13 @@ describe('Agent Harness Mechanical Invariants (Senior Staff Guardrails)', () => 
   it('INVARIANT 6 (Harness): All required domain skills are present in .agents/skills/', () => {
     const skillsDir = path.resolve(rootDir, '.agents/skills')
     const requiredSkills = [
-      'vetplatform-architecture-bff',
-      'vetplatform-db-refactor-governance',
-      'vetplatform-security-antibola',
-      'vetplatform-geo-routing',
-      'vetplatform-payments-stripe',
-      'vetplatform-temporal-dates',
-      'vetplatform-documentation-writer',
+      'petfhans-architecture-bff',
+      'petfhans-db-refactor-governance',
+      'petfhans-security-antibola',
+      'petfhans-geo-routing',
+      'petfhans-payments-stripe',
+      'petfhans-temporal-dates',
+      'petfhans-documentation-writer',
     ]
 
     for (const skill of requiredSkills) {

@@ -71,7 +71,7 @@ export interface StreamAIReplyParams {
 export function streamAIReply(params: StreamAIReplyParams): NextResponse {
   const { apiKey, model, messages, temperature, maxTokens, signal, route } = params
   return textStreamResponse(async (emit) => {
-    if (!supportsStreaming(apiKey)) {
+    if (!supportsStreaming(apiKey, model)) {
       const { reply } = await callAIProvider(apiKey, model, messages, temperature, maxTokens)
       emit(reply)
       return

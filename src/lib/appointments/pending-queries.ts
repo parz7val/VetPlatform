@@ -1,5 +1,6 @@
 import type { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileExpiredAppointments } from '@/lib/utils/appointments-reconciliation'
+import { getLocalDateString, getLocalTimeString } from '@/lib/utils/time'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -98,10 +99,14 @@ export async function fetchPendingAppointments(
 
   return rows.map(r => {
     if (r.appointment_type === 'inmediata' && (!r.appointment_date || r.appointment_date <= '2000-01-01')) {
-      const realDate = r.created_at ? r.created_at.split('T')[0] : r.appointment_date
+      const createdDate = r.created_at ? new Date(r.created_at) : null
+      const hasValidCreated = Boolean(createdDate && !isNaN(createdDate.getTime()))
+      const realDate = hasValidCreated
+        ? getLocalDateString(createdDate!, 'Europe/Madrid')
+        : r.appointment_date
       let realTime = r.appointment_time
-      if (r.created_at && (realTime === '00:00' || !realTime)) {
-        realTime = new Date(r.created_at).toTimeString().slice(0, 5)
+      if (hasValidCreated && (realTime === '00:00' || !realTime)) {
+        realTime = getLocalTimeString(createdDate!, 'Europe/Madrid')
       }
       return {
         ...r,

@@ -64,7 +64,7 @@ export type PatchDecision =
       reason: string
     }
 
-function pickContentPatch(body: PatchGuardBody): Partial<Record<MedicalRecordContentField, unknown>> {
+export function pickContentPatch(body: PatchGuardBody): Partial<Record<MedicalRecordContentField, unknown>> {
   const patch: Partial<Record<MedicalRecordContentField, unknown>> = {}
   for (const field of MEDICAL_RECORD_CONTENT_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(body, field)) {

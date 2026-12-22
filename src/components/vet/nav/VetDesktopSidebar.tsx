@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Menu } from 'lucide-react'
 import VetPlatformLogo from '@/components/shared/VetPlatformLogo'
 import Avatar from '@/components/shared/Avatar'
+import NotificationsBell from '@/components/shared/NotificationsBell'
 import AvailabilityToggle from '@/components/vet/AvailabilityToggle'
 import LiveLocationToggle from '@/components/vet/LiveLocationToggle'
 import LogoutSidebarButton from './LogoutSidebarButton'
@@ -19,6 +20,7 @@ interface VetDesktopSidebarProps {
   role?: string | null
   gender?: string | null
   pendingAppointments?: number
+  vetId?: string | null
   currentPath: string
   available: boolean
   toggleAvailability: () => void
@@ -40,6 +42,7 @@ export default function VetDesktopSidebar({
   role,
   gender,
   pendingAppointments = 0,
+  vetId,
   currentPath,
   available,
   toggleAvailability,
@@ -73,17 +76,27 @@ export default function VetDesktopSidebar({
       aria-label="Navegación principal veterinaria"
     >
       {/* Logo and Collapse Toggle */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+      <div className="flex items-center justify-between px-4 py-4 border-b border-slate-100 gap-1">
         <VetPlatformLogo size="sm" showTagline align="left" />
-        <button
-          type="button"
-          onClick={toggleSidebarHidden}
-          className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 border-none bg-transparent cursor-pointer flex items-center justify-center transition-colors"
-          title="Ocultar menú lateral"
-          style={{ width: 28, height: 28 }}
-        >
-          <Menu size={16} />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {vetId && (
+            <NotificationsBell
+              profileId={vetId}
+              historyHref="/vet/notifications"
+              align="left"
+              buttonClassName="!h-8 !w-8"
+            />
+          )}
+          <button
+            type="button"
+            onClick={toggleSidebarHidden}
+            className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 border-none bg-transparent cursor-pointer flex items-center justify-center transition-colors"
+            title="Ocultar menú lateral"
+            style={{ width: 28, height: 28 }}
+          >
+            <Menu size={16} />
+          </button>
+        </div>
       </div>
 
       {/* Profile Card & Availability */}

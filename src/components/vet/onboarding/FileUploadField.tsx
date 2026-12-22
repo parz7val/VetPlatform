@@ -64,7 +64,7 @@ export default function FileUploadField({
     
     return () => { 
       isMounted = false
-      // ponytail: cleanup object urls to avoid leak
+      // Revoke local blob object URLs on unmount/change to avoid memory leaks
       if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl)
     }
   }, [currentUrl, previewUrl])
@@ -145,7 +145,7 @@ export default function FileUploadField({
   const clearFile = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    // ponytail: clean up orphaned file via Server Action
+    // Clean up orphaned storage file via Server Action
     if (currentUrl) {
       removeOnboardingFileAction(currentUrl).catch(err => console.error('[FileUploadField] remove error:', err))
     }

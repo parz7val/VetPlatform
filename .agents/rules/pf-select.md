@@ -1,12 +1,12 @@
 ---
 trigger: always_on
-description: Mandatory usage of PfSelect instead of native HTML <select> in all Petfhans forms.
+description: Mandatory usage of VpSelect instead of native HTML <select> in all VetPlatform forms.
 ---
 
-# PfSelect — Uso obligatorio en formularios Petfhans
+# VpSelect — Uso obligatorio en formularios VetPlatform
 
 Nunca usar `<select>` HTML nativo en ningún formulario del proyecto. Siempre usar
-`<PfSelect>` de `@/components/shared/PfSelect`.
+`<VpSelect>` de `@/components/shared/VpSelect`.
 
 ## Cuándo aplica
 
@@ -16,10 +16,10 @@ Nunca usar `<select>` HTML nativo en ningún formulario del proyecto. Siempre us
 ## API
 
 ```tsx
-import { PfSelect } from '@/components/shared/PfSelect'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 // Controlado (Client Component)
-<PfSelect
+<VpSelect
   value={form.species}
   onChange={v => setForm({ ...form, species: v })}
   options={[
@@ -30,8 +30,7 @@ import { PfSelect } from '@/components/shared/PfSelect'
 />
 
 // Dentro de <form action={serverAction}> (Server Component)
-<PfSelect
-  value=""
+<VpSelect
   name="gender"
   defaultValue={profile?.gender ?? ''}
   placeholder="Selecciona una opción"
@@ -47,14 +46,14 @@ import { PfSelect } from '@/components/shared/PfSelect'
 ## Por qué
 
 El `<select>` nativo no permite estilizar el dropdown — siempre muestra el panel del OS.
-`PfSelect` usa tokens CSS (`--pf-coral`, `--pf-border-md`, etc.) para un aspecto consistente
-con los `<input>` del sistema de diseño Petfhans: mismo borde, radius y tamaño de fuente;
-dropdown flotante con sombra suave, ítem activo en coral y chevron animado.
+`VpSelect` usa tokens CSS (`--vp-brand`, `--vp-border-md`, etc.) para un aspecto consistente
+con los `<input>` del sistema de diseño VetPlatform: mismo borde, radius y tamaño de fuente;
+dropdown flotante con sombra suave, ítem activo con marca y chevron animado.
 
 ## Mal
 
 ```tsx
-<select className="pf-input" value={val} onChange={e => setVal(e.target.value)}>
+<select className="vp-input" value={val} onChange={e => setVal(e.target.value)}>
   <option value="dog">Perro</option>
 </select>
 ```
@@ -62,7 +61,7 @@ dropdown flotante con sombra suave, ítem activo en coral y chevron animado.
 ## Bien
 
 ```tsx
-<PfSelect
+<VpSelect
   value={val}
   onChange={setVal}
   options={[{ value: 'dog', label: 'Perro' }]}

@@ -161,7 +161,7 @@ export default function StepSignature({ initialData, onNext, onBack, onError }: 
                       type="button"
                       onClick={() => {
                         setPenColor(color.value)
-                        // ponytail: recolor existing strokes by manipulating the point data directly
+                        // Recolor existing strokes in point data directly to preserve the drawn signature
                         if (sigCanvas.current && !sigCanvas.current.isEmpty()) {
                           const data = sigCanvas.current.toData()
                           const coloredData = data.map((stroke: any) => ({ ...stroke, color: color.value }))

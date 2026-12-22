@@ -80,17 +80,18 @@ export async function POST(
       }
     }
 
-    // Get the assigned veterinarian's name for system message
+    // Get the assigned veterinarian's name and verify role
     let assignedVetName = profile.full_name ?? 'Veterinario'
     if (chosenVetId && chosenVetId !== profile.id) {
       const { data: chosenVet } = await admin
         .from('profiles')
-        .select('full_name')
+        .select('full_name, role')
         .eq('id', chosenVetId)
-        .single()
-      if (chosenVet) {
-        assignedVetName = chosenVet.full_name ?? 'Veterinario'
+        .maybeSingle()
+      if (!chosenVet || chosenVet.role !== 'veterinarian') {
+        return NextResponse.json({ error: 'El profesional seleccionado no es un veterinario válido' }, { status: 400 })
       }
+      assignedVetName = chosenVet.full_name ?? 'Veterinario'
     }
 
     const isVirtual  = Boolean(appt.is_virtual)
@@ -162,12 +163,12 @@ export async function POST(
       isNew = true
     }
 
-    const { error: msgErr } = await admin.from('conversation_messages').insert({
+    const { data: insertedMsg, error: msgErr } = await admin.from('conversation_messages').insert({
       conversation_id:   conversation.id,
       sender_profile_id: profile.id,
       sender_role:       profile.role,
       body:              autoMessage,
-    })
+    }).select('id').single()
     if (msgErr) {
       // Rollback the conversation only if it was newly created
       if (isNew) {
@@ -177,15 +178,22 @@ export async function POST(
     }
 
     // Confirm the appointment last — this is the commit point of the handshake.
-    // If it fails we roll back the conversation+message so state stays consistent.
-    const { error: updateErr } = await admin.from('appointments')
+    // If it fails or loses a race, roll back only the newly inserted message (and new conversation).
+    const { data: updatedAppt, error: updateErr } = await admin.from('appointments')
       .update({ status: 'confirmed', vet_id: chosenVetId, updated_at: new Date().toISOString() })
       .eq('id', id)
       .eq('status', 'pending')   // race-safe: only commit if still pending
-    if (updateErr) {
-      await admin.from('conversation_messages').delete().eq('conversation_id', conversation.id)
+      .select('id')
+      .maybeSingle()
+    if (updateErr || !updatedAppt) {
+      if (insertedMsg?.id) {
+        await admin.from('conversation_messages').delete().eq('id', insertedMsg.id)
+      }
       if (isNew) {
         await admin.from('conversations').delete().eq('id', conversation.id)
+      }
+      if (!updateErr && !updatedAppt) {
+        return NextResponse.json({ error: 'La cita ya fue procesada' }, { status: 409 })
       }
       return NextResponse.json({ error: 'Error al confirmar la cita' }, { status: 500 })
     }

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getProductReviewsAction } from '@/app/actions/store'
+import { formatDate } from '@/lib/utils/date'
 import { 
   ShoppingBag, 
   Edit2, 
@@ -459,10 +460,8 @@ export default function AdminStoreClient({
                   ) : reviews.length > 0 ? (
                     <div className="space-y-3">
                       {reviews.map((rev) => {
-                        const dateStr = new Date(rev.created_at).toLocaleDateString('es-ES', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric'
+                        const dateStr = formatDate(rev.created_at, {
+                          customOptions: { day: '2-digit', month: 'short', year: 'numeric' },
                         })
 
                         return (

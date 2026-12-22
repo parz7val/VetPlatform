@@ -6,6 +6,7 @@ import PetSpeciesSVG from '@/components/shared/PetSpeciesSVG'
 import { Calendar, UserCheck, AlertTriangle, UserPlus, CheckCircle, Loader2, User, Clock } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { formatDate } from '@/lib/utils/date'
 
 interface AppointmentRecord {
   id: string
@@ -164,12 +165,7 @@ export default function RecentAppointmentsWidget() {
                   {styles.badge}
                   <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
                     <Clock size={12} className="text-gray-400" />
-                    {new Date(`${appt.appointment_date}T${appt.appointment_time}`).toLocaleDateString('es-ES', {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
+                    {formatDate(appt.appointment_date, { customOptions: { day: 'numeric', month: 'short' } })}{appt.appointment_time ? `, ${appt.appointment_time.slice(0, 5)}` : ''}
                   </div>
                 </div>
 

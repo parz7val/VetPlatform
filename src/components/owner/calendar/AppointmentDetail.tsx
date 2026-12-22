@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, Calendar, Clock, MapPin, Video, MessageSquare, Edit3, Trash2, Loader2, AlertCircle, User } from 'lucide-react'
 import { isEditable, type OwnerCalendarAppointment } from '@/lib/appointments/owner-calendar'
 import { formatCurrency } from '@/lib/utils/currency'
-import { formatDate } from '@/lib/utils/date'
+import { formatDate, formatTime } from '@/lib/utils/date'
 import LiveTrackingMap from '@/components/owner/LiveTrackingMap'
 import VideoCallRoom from '@/components/video/VideoRoom'
 import PetSpeciesSVG from '@/components/shared/PetSpeciesSVG'
@@ -310,7 +310,7 @@ export default function AppointmentDetail({
                 </p>
                 {appointment.proposed_appointment_time && (
                   <div style={{ background: '#ffffff', borderRadius: 10, padding: '10px 12px', border: '1px solid #fef08a', fontWeight: 700, color: '#713f12' }}>
-                    {new Date(appointment.proposed_appointment_time).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} a las {new Date(appointment.proposed_appointment_time).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                    {formatDate(appointment.proposed_appointment_time, 'full')} a las {formatTime(appointment.proposed_appointment_time)}
                   </div>
                 )}
                 {appointment.reschedule_reason && (

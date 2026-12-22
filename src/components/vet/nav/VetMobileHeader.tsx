@@ -5,10 +5,12 @@ import Link from 'next/link'
 import { Menu } from 'lucide-react'
 import VetPlatformLogo from '@/components/shared/VetPlatformLogo'
 import Avatar from '@/components/shared/Avatar'
+import NotificationsBell from '@/components/shared/NotificationsBell'
 
 interface VetMobileHeaderProps {
   userName: string
   avatarUrl?: string | null
+  vetId?: string | null
   isTester?: boolean
   onOpenDrawer: () => void
 }
@@ -16,6 +18,7 @@ interface VetMobileHeaderProps {
 export default function VetMobileHeader({
   userName,
   avatarUrl,
+  vetId,
   isTester = false,
   onOpenDrawer,
 }: VetMobileHeaderProps) {
@@ -30,7 +33,15 @@ export default function VetMobileHeader({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          {vetId && (
+            <NotificationsBell
+              profileId={vetId}
+              historyHref="/vet/notifications"
+              align="right"
+              buttonClassName="!h-9 !w-9"
+            />
+          )}
           <Link href="/vet/profile" className="no-underline">
             <Avatar url={avatarUrl} name={userName} size={32} type="user" />
           </Link>

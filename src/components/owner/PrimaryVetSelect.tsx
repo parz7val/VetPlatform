@@ -358,7 +358,7 @@ export default function PrimaryVetSelect({ vets, initialValue, name }: PrimaryVe
           background: #f2f2f7;
         }
         .pvs-option.selected {
-          background: #fff0f0;
+          background: var(--vp-brand-tint);
         }
         .none-option {
           padding-top: 8px;

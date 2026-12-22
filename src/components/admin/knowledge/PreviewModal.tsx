@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import type { VersionFull } from '@/types/knowledge'
 import StatusBadge from './StatusBadge'
+import { isSafeHttpUrl } from '@/lib/security/url-safety'
 
 interface PreviewModalProps {
   version: VersionFull
@@ -50,9 +51,13 @@ export default function PreviewModal({ version, onClose }: PreviewModalProps) {
           {version.source_url && (
             <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-400">
               Fuente:{' '}
-              <a href={version.source_url} target="_blank" rel="noopener noreferrer" className="text-slate-600 underline">
-                {version.source_url}
-              </a>
+              {isSafeHttpUrl(version.source_url) ? (
+                <a href={version.source_url} target="_blank" rel="noopener noreferrer" className="text-slate-600 underline">
+                  {version.source_url}
+                </a>
+              ) : (
+                <span className="text-slate-600">{version.source_url}</span>
+              )}
             </p>
           )}
         </div>

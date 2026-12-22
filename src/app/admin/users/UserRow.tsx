@@ -6,6 +6,7 @@ import { deleteUserAccount } from './actions'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { DrawerUser } from './UserProfileDrawer'
+import { formatDate } from '@/lib/utils/date'
 
 type UserRowProps = {
   user: DrawerUser
@@ -45,7 +46,7 @@ export default function UserRow({ user, onOpenProfile }: UserRowProps) {
   }
 
   const formattedDate = user.created_at
-    ? new Date(user.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })
+    ? formatDate(user.created_at, { customOptions: { day: '2-digit', month: 'short', year: 'numeric' } })
     : null
 
   return (

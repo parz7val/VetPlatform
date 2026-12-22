@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { InvitationWithPet } from '@/types'
+import { formatDate } from '@/lib/utils/date'
 
 const roleLabel: Record<string, string> = {
   veterinarian: 'Veterinario',
@@ -98,10 +99,10 @@ export function InvitationCard({
           {/* Fecha */}
           <p className="text-xs mt-2" style={{ color: 'var(--vp-muted)' }}>
             {status === 'used'
-              ? `Aceptada el ${new Date(inv.used_at!).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`
+              ? `Aceptada el ${formatDate(inv.used_at, { customOptions: { day: 'numeric', month: 'long' } })}`
               : status === 'expired'
-              ? `Expiró el ${new Date(inv.expires_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}`
-              : `Expira el ${new Date(inv.expires_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+              ? `Expiró el ${formatDate(inv.expires_at, { customOptions: { day: 'numeric', month: 'long' } })}`
+              : `Expira el ${formatDate(inv.expires_at, 'long')}`}
           </p>
         </div>
 

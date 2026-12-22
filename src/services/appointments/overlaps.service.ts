@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getDayOfWeek } from '@/lib/utils/time'
 
 /**
  * Verifica si existe solapamiento de horarios para el tutor, la mascota o el veterinario.
@@ -22,17 +23,20 @@ export async function checkAppointmentOverlaps(
 
   const admin = createAdminClient()
 
-  const dayOfWeek = new Date(cleanDate + 'T12:00:00').getDay()
-  const { data: schedule } = await admin
-    .from('clinic_schedules')
-    .select('buffer_minutes')
-    .eq('vet_profile_id', vetId)
-    .eq('day_of_week', dayOfWeek)
-    .eq('is_active', true)
-    .limit(1)
-    .maybeSingle()
+  const dayOfWeek = getDayOfWeek(cleanDate)
+  let bufferMinutes = 0
+  if (dayOfWeek !== null) {
+    const { data: schedule } = await admin
+      .from('clinic_schedules')
+      .select('buffer_minutes')
+      .eq('vet_profile_id', vetId)
+      .eq('day_of_week', dayOfWeek)
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle()
 
-  const bufferMinutes = schedule?.buffer_minutes ?? 0
+    bufferMinutes = schedule?.buffer_minutes ?? 0
+  }
 
   let query = admin
     .from('appointments')

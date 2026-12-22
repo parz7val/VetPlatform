@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isSafeHttpUrl, isSafeInternalPath } from '@/lib/security/url-safety'
 import {
   getAllPromoBanners,
   createPromoBanner,
@@ -28,22 +29,14 @@ async function checkAdminAuth() {
 function isValidCtaUrl(url: unknown): boolean {
   if (!url || typeof url !== 'string') return false
   const trimmed = url.trim()
-  const lower = trimmed.toLowerCase()
-  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
-    return false
-  }
-  return trimmed.startsWith('/') || trimmed.startsWith('https://')
+  return isSafeInternalPath(trimmed) || isSafeHttpUrl(trimmed, { httpsOnly: true })
 }
 
 function isValidImageUrl(url: unknown): boolean {
   if (!url) return true
   if (typeof url !== 'string') return false
   const trimmed = url.trim()
-  const lower = trimmed.toLowerCase()
-  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
-    return false
-  }
-  return trimmed.startsWith('/') || trimmed.startsWith('https://')
+  return isSafeInternalPath(trimmed) || isSafeHttpUrl(trimmed, { httpsOnly: true })
 }
 
 function sanitizeText(val: unknown, maxLen = 300): string {

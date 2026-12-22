@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import { Activity, AlertTriangle, ShieldAlert, CheckCircle2, RefreshCw, Loader2, Phone, ChevronRight, X } from 'lucide-react'
 import Link from 'next/link'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface AdminPetRadarClientProps {
   evaluations: any[]
@@ -109,18 +110,21 @@ export default function AdminPetRadarClient({ evaluations: initialEvals, totalPe
 
       {/* Filters */}
       <div className="flex items-center gap-3 p-3 rounded-2xl bg-white border border-slate-200/80 text-xs">
-        <span className="text-slate-400 font-medium">Filtrar riesgo:</span>
-        <select
-          value={filterRisk}
-          onChange={(e) => setFilterRisk(e.target.value)}
-          className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700"
-        >
-          <option value="all">Todas las mascotas ({evaluations.length})</option>
-          <option value="critical">Críticas ({criticalCount})</option>
-          <option value="warning">Advertencias ({warningCount})</option>
-          <option value="monitor">En Monitoreo</option>
-          <option value="optimal">Óptimas ({optimalCount})</option>
-        </select>
+        <span className="text-slate-400 font-medium shrink-0">Filtrar riesgo:</span>
+        <div className="w-60">
+          <VpSelect
+            value={filterRisk}
+            onChange={setFilterRisk}
+            size="sm"
+            options={[
+              { value: 'all', label: `Todas las mascotas (${evaluations.length})` },
+              { value: 'critical', label: `Críticas (${criticalCount})` },
+              { value: 'warning', label: `Advertencias (${warningCount})` },
+              { value: 'monitor', label: 'En Monitoreo' },
+              { value: 'optimal', label: `Óptimas (${optimalCount})` },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Evaluations Table */}

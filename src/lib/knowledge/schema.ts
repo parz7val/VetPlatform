@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 import { ARTICLE_STATUSES, VERSION_STATUSES } from './constants'
+import { isSafeHttpUrl } from '@/lib/security/url-safety'
 
 /** slug en kebab-case: minúsculas, números y guiones simples. */
 export const slugSchema = z
@@ -31,15 +32,15 @@ export const slugify = (input: string): string =>
 const titleField = z.string().trim().min(3, 'El título debe tener al menos 3 caracteres').max(200, 'El título es demasiado largo (máx. 200)')
 const categoryField = z.string().trim().min(1, 'La categoría es obligatoria').max(80, 'La categoría es demasiado larga (máx. 80)')
 const contentField = z.string().trim().min(1, 'El contenido no puede estar vacío').max(200_000, 'El contenido es demasiado largo')
-const summaryField = z.string().trim().max(500, 'El resumen es demasiado largo (máx. 500)').optional().default('')
-const sourceUrlField = z
+const summaryFieldBase = z.string().trim().max(500, 'El resumen es demasiado largo (máx. 500)')
+const sourceUrlFieldBase = z
   .string()
   .trim()
   .max(2000, 'La URL de origen es demasiado larga')
-  .url('La URL de origen no es válida')
-  .or(z.literal(''))
-  .optional()
-  .default('')
+  .refine((val) => val === '' || isSafeHttpUrl(val), 'La URL de origen debe usar protocolo http o https válido')
+
+const summaryField = summaryFieldBase.optional().default('')
+const sourceUrlField = sourceUrlFieldBase.optional().default('')
 
 /** Contenido base de una versión (draft) del artículo. */
 export const versionContentSchema = z.object({
@@ -68,9 +69,14 @@ export const updateArticleMetaSchema = z
 /** Crear una nueva versión draft para un artículo existente. */
 export const createVersionSchema = versionContentSchema
 
-/** Editar una versión draft existente (parcial). */
-export const updateVersionSchema = versionContentSchema
-  .partial()
+/** Editar una versión draft existente (parcial, sin defaults que sobrescriban campos omitidos). */
+export const updateVersionSchema = z
+  .object({
+    title: titleField.optional(),
+    content: contentField.optional(),
+    summary: summaryFieldBase.optional(),
+    source_url: sourceUrlFieldBase.optional(),
+  })
   .refine((value) => Object.keys(value).length > 0, { message: 'No hay cambios que guardar' })
 
 /** Opciones opcionales de ingesta (troceado). */

@@ -17,6 +17,7 @@ import type {
   PatientHubTab,
 } from '@/types/patient-hub'
 import { VISIT_TYPE_LABELS, getVisitTypeBadgeVariant } from '@/types/patient-hub'
+import { formatDate } from '@/lib/utils/date'
 
 // ============================================================
 // PatientHealthHubClient — Client Component
@@ -71,11 +72,7 @@ function ClinicalReportsPanel({ reports, error }: ClinicalReportsPanelProps) {
         {reports.map((report) => {
           const label = VISIT_TYPE_LABELS[report.visit_type] ?? 'General'
           const variant = getVisitTypeBadgeVariant(report.visit_type)
-          const dateFormatted = new Date(report.visit_date + 'T12:00:00').toLocaleDateString('es-ES', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          })
+          const dateFormatted = formatDate(report.visit_date, 'medium', '—')
 
           return (
             <li key={report.id}>
@@ -167,11 +164,7 @@ function PrescriptionsPanel({ prescriptions, error }: PrescriptionsPanelProps) {
     <div className="phh-panel-content">
       <ul className="phh-list" role="list" aria-label="Recetas electrónicas recientes">
         {prescriptions.map((prescription) => {
-          const dateFormatted = new Date(prescription.created_at).toLocaleDateString('es-ES', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          })
+          const dateFormatted = formatDate(prescription.created_at, 'medium', '—')
 
           return (
             <li key={prescription.id}>

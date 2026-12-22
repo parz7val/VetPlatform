@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Calendar, Clock, PawPrint, ChevronDown } from 'lucide-react'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { addDaysToDateString, convertWallClockToUTC, getDayOfWeek, getLocalDateString } from '@/lib/utils/time'
 
 export interface UpcomingAppointment {
   id: string
@@ -42,23 +43,6 @@ function LiveTimer({
   const [displayStr, setDisplayStr] = useState('')
 
   useEffect(() => {
-    const getMadridNow = () => {
-      const now = new Date()
-      const formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Europe/Madrid',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-        hour12: false
-      })
-      const parts = formatter.formatToParts(now)
-      const getPart = (type: string) => parseInt(parts.find(p => p.type === type)!.value, 10)
-      return new Date(getPart('year'), getPart('month') - 1, getPart('day'), getPart('hour'), getPart('minute'), getPart('second'))
-    }
-
     const updateTimer = () => {
       if (appointmentType === 'inmediata' && status === 'pending') {
         const createdTime = new Date(createdAt)
@@ -76,9 +60,12 @@ function LiveTimer({
 
         setDisplayStr(`${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`)
       } else {
-        const madridNow = getMadridNow()
-        const targetDate = new Date(`${appointmentDate}T${appointmentTime}`)
-        const diffMs = targetDate.getTime() - madridNow.getTime()
+        const targetUtc = convertWallClockToUTC(appointmentDate, appointmentTime, 'Europe/Madrid')
+        if (!targetUtc) {
+          setDisplayStr(appointmentTime.slice(0, 5))
+          return
+        }
+        const diffMs = targetUtc.getTime() - Date.now()
 
         if (diffMs > 0) {
           const hours = Math.floor(diffMs / 3600000)
@@ -129,19 +116,16 @@ export default function UpcomingAppointmentsWidget({ appointments }: UpcomingApp
   }, [])
 
   const filteredAppointments = useMemo(() => {
-    const now = new Date()
-    const tzOffset = now.getTimezoneOffset() * 60000
-    const todayIso = new Date(now.getTime() - tzOffset).toISOString().split('T')[0]
-    
+    const todayIso = getLocalDateString(new Date(), 'Europe/Madrid')
+
     return appointments.filter((appt) => {
       const apptDateStr = appt.appointment_date
       if (timeframe === 'hoy') {
         return apptDateStr === todayIso
       } else if (timeframe === 'semana') {
-        const currentDay = now.getDay()
+        const currentDay = getDayOfWeek(todayIso) ?? 0
         const daysUntilSunday = currentDay === 0 ? 0 : 7 - currentDay
-        const endOfWeek = new Date(now.getTime() + daysUntilSunday * 24 * 60 * 60 * 1000)
-        const endOfWeekIso = new Date(endOfWeek.getTime() - tzOffset).toISOString().split('T')[0]
+        const endOfWeekIso = addDaysToDateString(todayIso, daysUntilSunday)
         return apptDateStr >= todayIso && apptDateStr <= endOfWeekIso
       } else {
         return apptDateStr >= todayIso

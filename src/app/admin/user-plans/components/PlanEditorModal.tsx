@@ -12,6 +12,7 @@ import {
   Infinity as InfinityIcon,
 } from 'lucide-react'
 import type { PlanPermissions } from '@/services/plans/plan-permissions.service'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 export interface PlanEditorModalProps {
   isOpen: boolean
@@ -179,33 +180,37 @@ export function PlanEditorModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 block">Plataforma Destino:</label>
-                  <select
+                  <VpSelect
                     value={formData.platform || 'web'}
-                    onChange={e => onFormDataChange(prev => ({
-                      ...prev,
-                      platform: e.target.value as any,
-                      billing_provider: e.target.value === 'mobile_apk' ? 'revenuecat' : 'stripe',
-                    }))}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-vp-coral bg-white"
-                  >
-                    <option value="web">🌐 Web (Plataforma Next.js)</option>
-                    <option value="mobile_apk">📱 Móvil (APK Android / iOS)</option>
-                    <option value="universal">⚡ Universal (Todas las plataformas)</option>
-                  </select>
+                    onChange={(val) =>
+                      onFormDataChange(prev => ({
+                        ...prev,
+                        platform: val as any,
+                        billing_provider: val === 'mobile_apk' ? 'revenuecat' : 'stripe',
+                      }))
+                    }
+                    options={[
+                      { value: 'web', label: 'Web (Plataforma Next.js)' },
+                      { value: 'mobile_apk', label: 'Móvil (APK Android / iOS)' },
+                      { value: 'universal', label: 'Universal (Todas las plataformas)' },
+                    ]}
+                  />
                 </div>
 
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 block">Pasarela / Gateway:</label>
-                  <select
+                  <VpSelect
                     value={formData.billing_provider || 'stripe'}
-                    onChange={e => onFormDataChange(prev => ({ ...prev, billing_provider: e.target.value as any }))}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-vp-coral bg-white"
-                  >
-                    <option value="stripe">Stripe (Web)</option>
-                    <option value="revenuecat">RevenueCat (Google Play / App Store)</option>
-                    <option value="google_play">Google Play Billing Directo</option>
-                    <option value="internal">Interno / Gratuito</option>
-                  </select>
+                    onChange={(val) =>
+                      onFormDataChange(prev => ({ ...prev, billing_provider: val as any }))
+                    }
+                    options={[
+                      { value: 'stripe', label: 'Stripe (Web)' },
+                      { value: 'revenuecat', label: 'RevenueCat (Google Play / App Store)' },
+                      { value: 'google_play', label: 'Google Play Billing Directo' },
+                      { value: 'internal', label: 'Interno / Gratuito' },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -226,15 +231,17 @@ export function PlanEditorModal({
 
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 block">Intervalo / Facturación:</label>
-                  <select
+                  <VpSelect
                     value={formData.interval || 'monthly'}
-                    onChange={e => onFormDataChange(prev => ({ ...prev, interval: e.target.value as any }))}
-                    className="w-full p-3 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:border-vp-coral bg-white"
-                  >
-                    <option value="monthly">Mensual</option>
-                    <option value="yearly">Anual</option>
-                    <option value="lifetime">Vitalicio / Pago Único</option>
-                  </select>
+                    onChange={(val) =>
+                      onFormDataChange(prev => ({ ...prev, interval: val as any }))
+                    }
+                    options={[
+                      { value: 'monthly', label: 'Mensual' },
+                      { value: 'yearly', label: 'Anual' },
+                      { value: 'lifetime', label: 'Vitalicio / Pago Único' },
+                    ]}
+                  />
                 </div>
               </div>
 

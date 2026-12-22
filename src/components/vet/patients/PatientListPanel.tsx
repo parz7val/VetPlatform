@@ -1,9 +1,10 @@
 'use client'
 
-import { Search, ChevronDown, ChevronLeft, ChevronRight, Star, StarOff } from 'lucide-react'
+import { Search, ChevronLeft, ChevronRight, Star, StarOff } from 'lucide-react'
 import Link from 'next/link'
 import type { OwnerWithData } from '@/app/vet/(protected)/patients/page'
 import PetSpeciesSVG from '@/components/shared/PetSpeciesSVG'
+import { VpSelect } from '@/components/shared/VpSelect'
 import { formatDate as formatUtilDate } from '@/lib/utils/date'
 
 const SPECIES_OPTIONS = [
@@ -296,18 +297,14 @@ export default function PatientListPanel({
           </div>
 
           {/* Species dropdown */}
-          <div className="ppl-select-wrap">
-            <select
-              className="ppl-select"
-              value={speciesFilter}
-              onChange={e => onSpeciesFilter(e.target.value)}
+          <div className="ppl-select-wrap min-w-[170px]">
+            <VpSelect
               id="patients-species-filter"
-            >
-              {SPECIES_OPTIONS.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-            <span className="ppl-select-chevron"><ChevronDown size={13} /></span>
+              value={speciesFilter}
+              onChange={onSpeciesFilter}
+              size="sm"
+              options={SPECIES_OPTIONS}
+            />
           </div>
 
           {/* Affiliation toggle */}

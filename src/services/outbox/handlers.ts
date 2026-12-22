@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { insertNotification } from '@/lib/notifications/insert'
 import { NOTIFICATION_TYPES } from '@/lib/notifications/constants'
 import { formatDate } from '@/lib/utils/date'
+import { escapeHtml, sanitizeEmailHref } from '@/lib/security/url-safety'
 import type { OutboxEventRecord } from '@/types/outbox'
 
 export type OutboxEventHandler = (
@@ -48,6 +49,18 @@ async function handleAppointmentCreated(event: OutboxEventRecord, admin: Supabas
 
   // 2. Emails transaccionales con Resend (si está configurado)
   if (process.env.RESEND_API_KEY) {
+    const safeOwnerName = escapeHtml(p.ownerName || 'Tutor')
+    const safePetName = escapeHtml(p.petName || 'tu mascota')
+    const safeVetName = escapeHtml(p.vetName || 'el veterinario')
+    const safeVetDoctorName = escapeHtml(p.vetName || 'Doctor')
+    const safeReason = escapeHtml(p.reason || 'Consulta')
+    const safeReasonVet = escapeHtml(p.reason || 'Sin detalles')
+    const safeDateLong = escapeHtml(dateLong)
+    const safeTimeFormatted = escapeHtml(timeFormatted)
+    const safeOwnerPortalHref = sanitizeEmailHref(`${appUrl}/owner/appointments`)
+    const safeVetPortalHref = sanitizeEmailHref(`${appUrl}/vet/appointments`)
+    const stripNewlines = (val: string) => val.replace(/[\r\n]+/g, ' ').trim()
+
     const virtualNote = isVirtual
       ? `<div style="background:#f0f4ff;border-radius:10px;padding:14px 16px;margin:12px 0;border-left:3px solid #6366f1">
           <p style="margin:0;font-size:14px;color:#4338ca"><strong>📹 Cita por videollamada</strong></p>
@@ -55,61 +68,79 @@ async function handleAppointmentCreated(event: OutboxEventRecord, admin: Supabas
         </div>`
       : ''
 
+    const sendErrors: string[] = []
+
     // Email al tutor
     if (p.ownerEmail) {
-      await resend().emails.send({
+      const ownerRes = await resend().emails.send({
         from: 'VetPlatform <noreply@example.com>',
         to: p.ownerEmail,
-        subject: `Cita solicitada para ${p.petName || 'tu mascota'}`,
+        subject: stripNewlines(`Cita solicitada para ${p.petName || 'tu mascota'}`),
         html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
           <div style="background:#3ba99c;padding:20px 28px;border-radius:12px 12px 0 0">
             <h2 style="color:#fff;margin:0">🐾 VetPlatform</h2>
           </div>
           <div style="background:#fff;padding:28px;border:1px solid #ebebeb;border-top:none;border-radius:0 0 12px 12px">
-            <p>Hola <strong>${p.ownerName || 'Tutor'}</strong>,</p>
-            <p>Tu solicitud de cita para <strong>${p.petName || 'tu mascota'}</strong> ha sido enviada a <strong>${getVetPrefix(p.vetGender)} ${p.vetName || 'el veterinario'}</strong>. Te avisaremos cuando confirme la solicitud.</p>
+            <p>Hola <strong>${safeOwnerName}</strong>,</p>
+            <p>Tu solicitud de cita para <strong>${safePetName}</strong> ha sido enviada a <strong>${getVetPrefix(p.vetGender)} ${safeVetName}</strong>. Te avisaremos cuando confirme la solicitud.</p>
             <div style="background:#f9f9f9;border-radius:10px;padding:16px;margin:16px 0">
-              <p style="margin:0 0 6px"><strong>📅 Fecha:</strong> ${dateLong}</p>
-              <p style="margin:0 0 6px"><strong>🕐 Hora:</strong> ${timeFormatted}</p>
-              <p style="margin:0 0 6px"><strong>📋 Motivo:</strong> ${p.reason || 'Consulta'}</p>
+              <p style="margin:0 0 6px"><strong>📅 Fecha:</strong> ${safeDateLong}</p>
+              <p style="margin:0 0 6px"><strong>🕐 Hora:</strong> ${safeTimeFormatted}</p>
+              <p style="margin:0 0 6px"><strong>📋 Motivo:</strong> ${safeReason}</p>
               <p style="margin:0"><strong>Modalidad:</strong> ${isVirtual ? '📹 Videollamada' : '🏥 Presencial'}</p>
             </div>
             ${virtualNote}
-            <a href="${appUrl}/owner/appointments" style="background:#3ba99c;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:8px">
+            <a href="${safeOwnerPortalHref}" style="background:#3ba99c;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:8px">
               Ver mis citas
             </a>
           </div>
         </div>`,
       })
+      if (ownerRes?.error) {
+        const msg = typeof ownerRes.error === 'object' && 'message' in ownerRes.error
+          ? String(ownerRes.error.message)
+          : String(ownerRes.error)
+        sendErrors.push(`ownerEmail: ${msg}`)
+      }
     }
 
     // Email al veterinario
     if (p.vetEmail) {
-      await resend().emails.send({
+      const vetRes = await resend().emails.send({
         from: 'VetPlatform <noreply@example.com>',
         to: p.vetEmail,
-        subject: `Nueva solicitud de cita — ${p.petName || 'Paciente'}`,
+        subject: stripNewlines(`Nueva solicitud de cita — ${p.petName || 'Paciente'}`),
         html: `<div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto">
           <div style="background:#3ba99c;padding:20px 28px;border-radius:12px 12px 0 0">
             <h2 style="color:#fff;margin:0">🐾 VetPlatform — Nueva cita pendiente</h2>
           </div>
           <div style="background:#fff;padding:28px;border:1px solid #ebebeb;border-top:none;border-radius:0 0 12px 12px">
-            <p>Hola <strong>${p.vetName || 'Doctor'}</strong>,</p>
-            <p>El tutor de <strong>${p.petName || 'la mascota'}</strong> ha solicitado una cita que requiere tu confirmación.</p>
+            <p>Hola <strong>${safeVetDoctorName}</strong>,</p>
+            <p>El tutor de <strong>${escapeHtml(p.petName || 'la mascota')}</strong> ha solicitado una cita que requiere tu confirmación.</p>
             <div style="background:#f9f9f9;border-radius:10px;padding:16px;margin:16px 0">
-              <p style="margin:0 0 6px"><strong>🐾 Mascota:</strong> ${p.petName || '—'}</p>
-              <p style="margin:0 0 6px"><strong>👤 Propietario:</strong> ${p.ownerName || '—'}</p>
-              <p style="margin:0 0 6px"><strong>📅 Fecha:</strong> ${dateLong}</p>
-              <p style="margin:0 0 6px"><strong>🕐 Hora:</strong> ${timeFormatted}</p>
+              <p style="margin:0 0 6px"><strong>🐾 Mascota:</strong> ${escapeHtml(p.petName || '—')}</p>
+              <p style="margin:0 0 6px"><strong>👤 Propietario:</strong> ${escapeHtml(p.ownerName || '—')}</p>
+              <p style="margin:0 0 6px"><strong>📅 Fecha:</strong> ${safeDateLong}</p>
+              <p style="margin:0 0 6px"><strong>🕐 Hora:</strong> ${safeTimeFormatted}</p>
               <p style="margin:0 0 6px"><strong>Modalidad:</strong> ${isVirtual ? '📹 Videollamada' : '🏥 Presencial'}</p>
-              <p style="margin:0"><strong>📋 Motivo / Síntomas:</strong><br>${p.reason || 'Sin detalles'}</p>
+              <p style="margin:0"><strong>📋 Motivo / Síntomas:</strong><br>${safeReasonVet}</p>
             </div>
-            <a href="${appUrl}/vet/appointments" style="background:#3ba99c;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:8px">
+            <a href="${safeVetPortalHref}" style="background:#3ba99c;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:8px">
               Gestionar citas
             </a>
           </div>
         </div>`,
       })
+      if (vetRes?.error) {
+        const msg = typeof vetRes.error === 'object' && 'message' in vetRes.error
+          ? String(vetRes.error.message)
+          : String(vetRes.error)
+        sendErrors.push(`vetEmail: ${msg}`)
+      }
+    }
+
+    if (sendErrors.length > 0) {
+      throw new Error(`Error enviando emails de outbox (${sendErrors.join('; ')})`)
     }
   }
 }

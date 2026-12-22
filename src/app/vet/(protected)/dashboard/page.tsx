@@ -56,13 +56,13 @@ export default async function VetDashboard() {
   const now = new Date()
   const todayIso = getLocalDateString(now, vetTz)
 
-  const currentYear = now.getFullYear()
-  const currentMonth = now.getMonth() + 1
-  const monthStr = String(currentMonth).padStart(2, '0')
-  const lastDayNum = new Date(currentYear, currentMonth, 0).getDate()
+  const [yearStr, monthStr] = todayIso.split('-')
+  const currentYear = Number(yearStr)
+  const currentMonth = Number(monthStr)
+  const lastDayNum = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate()
 
-  const startOfMonth = `${currentYear}-${monthStr}-01`
-  const endOfMonth = `${currentYear}-${monthStr}-${String(lastDayNum).padStart(2, '0')}`
+  const startOfMonth = `${yearStr}-${monthStr}-01`
+  const endOfMonth = `${yearStr}-${monthStr}-${String(lastDayNum).padStart(2, '0')}`
 
   // ── Fetch dynamic metrics via decoupled backend service ─────────────────
   const dashboardData = await getVetDashboardData(

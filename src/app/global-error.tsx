@@ -10,7 +10,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <html lang="es">
       <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif', background: '#F7F6F4', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
         <div style={{ textAlign: 'center', padding: '32px 24px', maxWidth: 400 }}>
-          <div style={{ width: 64, height: 64, borderRadius: 20, background: '#FFF0F0', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: 30 }}>
+          <div style={{ width: 64, height: 64, borderRadius: 20, background: '#E8F8F3', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: 30 }}>
             🐾
           </div>
           <h1 style={{ fontSize: 22, fontWeight: 700, color: '#1A1A1A', margin: '0 0 8px' }}>Algo salió mal</h1>

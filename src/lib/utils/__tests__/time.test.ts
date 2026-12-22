@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   addDaysToDateString,
+  getDayOfWeek,
   getLocalDateString,
   getLocalTimeString,
   timeToMinutes,
@@ -66,6 +67,22 @@ describe('Centralized Time & Wall-Clock Utility (src/lib/utils/time.ts)', () => 
       // Same day comparisons: current local time is 12:00
       expect(isAppointmentPastOrFuture('2026-09-21', '11:00', fixedNow, 'Europe/Madrid')).toBe('past')
       expect(isAppointmentPastOrFuture('2026-09-21', '13:00', fixedNow, 'Europe/Madrid')).toBe('future')
+    })
+  })
+
+  describe('getDayOfWeek', () => {
+    it('returns UTC-independent weekday (0..6) for valid calendar dates', () => {
+      expect(getDayOfWeek('2026-09-21')).toBe(1) // Monday
+      expect(getDayOfWeek('2026-09-20')).toBe(0) // Sunday
+      expect(getDayOfWeek('2026-09-26')).toBe(6) // Saturday
+      expect(getDayOfWeek('2026-09-21T23:30:00Z')).toBe(1)
+    })
+
+    it('returns null for invalid or impossible calendar dates', () => {
+      expect(getDayOfWeek(null)).toBeNull()
+      expect(getDayOfWeek('')).toBeNull()
+      expect(getDayOfWeek('2026-02-31')).toBeNull()
+      expect(getDayOfWeek('not-a-date')).toBeNull()
     })
   })
 })

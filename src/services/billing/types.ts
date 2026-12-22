@@ -60,3 +60,12 @@ export interface BookingPaymentIntentResult {
   isTester?: boolean
   error?: string
 }
+
+export interface ProcessCheckoutResult {
+  success: boolean
+  data?: unknown
+  message?: string
+  error?: string
+  stripeSessionId?: string
+  stripeSessionUrl?: string
+}

@@ -5,6 +5,7 @@ import {
   wonPublishRace,
 } from '@/lib/informes/prescription-idempotency'
 import { formatDate } from '@/lib/utils/date'
+import { pickContentPatch } from '@/lib/informes/patch-guard'
 
 export interface PublishRecordParams {
   admin: any
@@ -60,9 +61,10 @@ export async function publishRecord({
     return { ok: true, record: existingRecord, alreadyPublished: true }
   }
 
-  // 2. Atomic publish update
+  // 2. Atomic publish update (strictly allowlist contentPatch to prevent Mass Assignment via admin client)
+  const sanitizedPatch = contentPatch ? pickContentPatch(contentPatch) : {}
   const basePublishPatch: Record<string, unknown> = {
-    ...(contentPatch ?? {}),
+    ...sanitizedPatch,
     is_published: true,
     published_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

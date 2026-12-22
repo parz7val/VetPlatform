@@ -67,3 +67,15 @@ export function extractCoords(location: any): LatLng | null {
   
   return null
 }
+
+/**
+ * Obfuscates exact coordinates onto an approximate ~1.1km grid (2 decimal places)
+ * to preserve veterinarian location privacy on public directory endpoints.
+ */
+export function obfuscateCoords(coords: LatLng | null): LatLng | null {
+  if (!coords || !isValidLatLng(coords.lat, coords.lng)) return null
+  return {
+    lat: Math.round(coords.lat * 100) / 100,
+    lng: Math.round(coords.lng * 100) / 100,
+  }
+}

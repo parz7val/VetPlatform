@@ -84,6 +84,7 @@ export default function VetLayout({
         role={role}
         gender={gender}
         pendingAppointments={pendingAppointments}
+        vetId={vetId}
         currentPath={currentPath}
         available={available}
         toggleAvailability={toggleAvailability}
@@ -95,6 +96,7 @@ export default function VetLayout({
       <VetMobileHeader
         userName={userName}
         avatarUrl={avatarUrl}
+        vetId={vetId}
         isTester={isTester}
         onOpenDrawer={() => setDrawerOpen(true)}
       />

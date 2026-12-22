@@ -31,9 +31,18 @@ La aplicación corre por defecto en `http://localhost:3000`.
 
 ```bash
 supabase start
+supabase db reset
 ```
 
-El esquema y los datos de prueba están en `supabase/migrations/` y `supabase/seed.sql` (ver guía en [supabase/SEED_GUIDE.md](supabase/SEED_GUIDE.md)).
+Las migraciones canónicas (`supabase/migrations/`) reconstruyen el esquema completo desde cero (`public`, `kb`, políticas RLS, triggers, RPCs y buckets de Storage) y cargan automáticamente los datos iniciales de [supabase/seed.sql](supabase/seed.sql) (ver guía en [supabase/SEED_GUIDE.md](supabase/SEED_GUIDE.md)).
+
+---
+
+## Despliegue en producción (Core vs. Módulos Opcionales)
+
+- **Núcleo comercial listo para producción:** Next.js 16 + Supabase (PostgreSQL/PostGIS/Auth/Storage) + Redis + Stripe + Resend + Coturn (WebRTC P2P nativo para videoconsultas).
+- **Módulos opcionales (desactivados por defecto mediante feature flags):** Asistente de voz LiveKit (`VOICE_ASSISTANT_ENABLED=false`), STT con Deepgram (`STT_OWNER_ENABLED=false`), fallback de video Jitsi y agente de voz Python (`services/voice-agent/`).
+- **Healthcheck / Readiness:** `GET /api/monitoring/health` para pings rápidos de latencia y `GET /api/monitoring/health?deep=1` para verificación de conectividad contra Supabase y Redis.
 
 ---
 

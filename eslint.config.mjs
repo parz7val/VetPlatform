@@ -42,14 +42,13 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Override temporal de compatibilidad para evitar modificar 104 archivos heredados del legacy
-    // Excluye la capa de almacenamiento y BFF modificada en este hito (api/files y rls-integration tests)
+    // Visibilidad progresiva de deuda de tipos heredada sin bloquear el pipeline
     files: [
       "src/**/*.tsx",
       "src/**/*.ts"
     ],
     rules: {
-      "@typescript-eslint/no-explicit-any": "off"
+      "@typescript-eslint/no-explicit-any": "warn"
     }
   }
 ]);

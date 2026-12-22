@@ -97,6 +97,27 @@ export function isAppointmentPastOrFuture(
 }
 
 /**
+ * Retorna el día de la semana (0 = Domingo .. 6 = Sábado) para una fecha pura 'YYYY-MM-DD'
+ * sin dependencia de la zona horaria del runtime. Retorna null si la fecha es inválida.
+ */
+export function getDayOfWeek(dateStr: string | null | undefined): number | null {
+  if (!dateStr || typeof dateStr !== 'string') return null
+  const cleanDate = dateStr.includes('T') ? dateStr.split('T')[0].trim() : dateStr.trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) return null
+  const [y, m, d] = cleanDate.split('-').map(Number)
+  const utc = new Date(Date.UTC(y, m - 1, d))
+  if (
+    isNaN(utc.getTime()) ||
+    utc.getUTCFullYear() !== y ||
+    utc.getUTCMonth() !== m - 1 ||
+    utc.getUTCDate() !== d
+  ) {
+    return null
+  }
+  return utc.getUTCDay()
+}
+
+/**
  * Suma o resta días a una fecha en formato 'YYYY-MM-DD' de manera pura (Wall-Clock),
  * previniendo desvíos por huso horario UTC o cambios estacionales de hora (DST).
  */

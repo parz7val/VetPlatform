@@ -29,7 +29,7 @@ export interface Slot {
   available: boolean
 }
 
-import { timeToMinutes } from '@/lib/utils/time'
+import { getDayOfWeek, timeToMinutes } from '@/lib/utils/time'
 export { timeToMinutes }
 
 export interface ClinicSchedule {
@@ -126,7 +126,7 @@ export const getFilteredSlots = (
 ): Slot[] => {
   if (!slots || !slots.length || totalDuration <= 0 || !selectedDate || !vetSchedules) return []
 
-  const dayOfWeek = new Date(selectedDate + 'T12:00:00').getDay()
+  const dayOfWeek = getDayOfWeek(selectedDate) ?? -1
   const validSchedule = vetSchedules.find(s => {
     if (s.day_of_week !== dayOfWeek) return false
     if (!s.allowed_service_ids || s.allowed_service_ids.length === 0) return true

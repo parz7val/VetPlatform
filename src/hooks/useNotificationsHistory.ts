@@ -20,7 +20,7 @@ export function useNotificationsHistory(profileId: string) {
 
     setLoading(true)
     try {
-      const res = await fetch('/api/owner/notifications', { signal })
+      const res = await fetch('/api/notifications', { signal })
       if (!res.ok) throw new Error('Fetch failed')
       const data = await res.json()
       if (Array.isArray(data.notifications)) {

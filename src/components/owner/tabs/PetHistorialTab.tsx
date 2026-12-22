@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Calendar, ClipboardList, ExternalLink, Share2 } from 'lucide-react'
 import type { RecordWithVet } from '@/types'
 import { EmptyState } from '@/components/ui/empty-state'
+import { formatDate } from '@/lib/utils/date'
 
 export default function HistorialTab({ records }: { records: RecordWithVet[] }) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -27,7 +28,7 @@ export default function HistorialTab({ records }: { records: RecordWithVet[] }) 
           <div key={item.id} className="bg-vp-white rounded-2xl p-4 mb-3 border border-vp-border shadow-sm">
             <div className="flex justify-between items-center mb-2">
               <span className="text-[11px] font-bold text-vp-muted uppercase tracking-widest">
-                {item.visit_date ? new Date(item.visit_date.includes('T') ? item.visit_date : `${item.visit_date}T12:00:00`).toLocaleDateString('es-ES', { day:'numeric', month:'short', year:'numeric' }) : '—'}
+                {formatDate(item.visit_date, 'medium', '—')}
               </span>
               {item.profiles && (
                 <span className="text-[11px] font-bold text-vp-ink bg-vp-surface p-[3px_8px] rounded-md">
@@ -44,7 +45,7 @@ export default function HistorialTab({ records }: { records: RecordWithVet[] }) 
             {item.next_visit && (
               <p className="inline-flex items-center gap-1.5 bg-vp-warning text-vp-warning-fg text-[11px] font-bold p-[4px_10px] rounded-lg mt-2 m-0">
                 <Calendar size={12} strokeWidth={2} />
-                Próxima cita sugerida: {new Date(item.next_visit.split('T')[0] + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'long' })}
+                Próxima cita sugerida: {formatDate(item.next_visit.split('T')[0], { customOptions: { day: 'numeric', month: 'long' } }, '—')}
               </p>
             )}
 

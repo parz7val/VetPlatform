@@ -137,8 +137,10 @@ export async function getPaginatedPatients(
       `, { count: 'exact' })
       .in('id', ownerIds)
 
-    if (searchQuery) {
-      query = query.or(`full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%`)
+    const cleanSearch = (searchQuery || '').replace(/[(),.%\\]/g, '').trim()
+
+    if (cleanSearch) {
+      query = query.or(`full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`)
     }
 
     // Ordenar por nombre
@@ -167,8 +169,8 @@ export async function getPaginatedPatients(
           .select('id', { count: 'exact', head: true })
           .in('id', ownerIds)
 
-        if (searchQuery) {
-          countQuery = countQuery.or(`full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%`)
+        if (cleanSearch) {
+          countQuery = countQuery.or(`full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`)
         }
 
         const { count: totalCount, error: countErr } = await countQuery

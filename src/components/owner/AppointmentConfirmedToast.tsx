@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { CheckCircle, MessageSquare, Video, X, Calendar, Clock } from 'lucide-react'
 import type { ConfirmedAppointment } from '@/types/notifications'
+import { formatDate } from '@/lib/utils/date'
 import {
   APPOINTMENT_CONFIRMATION_POLL_MS,
   APPOINTMENT_CONFIRMATION_MAX_BACKOFF_MS,
@@ -239,13 +240,11 @@ export default function AppointmentConfirmedToast() {
 
   if (!current) return null
 
-  const dateLabel = (() => {
-    try {
-      return new Date(current.appointmentDate + 'T12:00:00').toLocaleDateString('es-ES', {
-        weekday: 'long', day: 'numeric', month: 'long',
-      })
-    } catch { return current.appointmentDate }
-  })()
+  const dateLabel = formatDate(
+    current.appointmentDate,
+    { customOptions: { weekday: 'long', day: 'numeric', month: 'long' } },
+    current.appointmentDate
+  )
 
   return (
     <>
@@ -271,9 +270,9 @@ export default function AppointmentConfirmedToast() {
       `}</style>
 
       <div className="vp-appt-toast" role="alertdialog" aria-label="Cita confirmada">
-        {/* Green header strip */}
+        {/* Header strip */}
         <div style={{
-          background: 'linear-gradient(135deg,#16a34a,#15803d)',
+          background: 'linear-gradient(135deg, var(--vp-success-fg), var(--vp-brand-dark))',
           padding: '14px 16px 12px',
           display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12,
         }}>
@@ -322,7 +321,7 @@ export default function AppointmentConfirmedToast() {
                 style={{
                   flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                   padding: '11px 12px', borderRadius: 12, textDecoration: 'none',
-                  background: 'var(--vp-coral,#3ba99c)', color: '#fff',
+                  background: 'var(--vp-brand)', color: '#fff',
                   fontSize: 13, fontWeight: 700,
                 }}
               >
@@ -352,7 +351,7 @@ export default function AppointmentConfirmedToast() {
                 style={{
                   flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
                   padding: '11px 12px', borderRadius: 12, textDecoration: 'none',
-                  background: 'var(--vp-coral,#3ba99c)', color: '#fff',
+                  background: 'var(--vp-brand)', color: '#fff',
                   fontSize: 13, fontWeight: 700,
                 }}
               >

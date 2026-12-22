@@ -6,6 +6,7 @@ import {
   X, Printer, ChevronDown, ExternalLink
 } from 'lucide-react'
 import QRCode from 'qrcode'
+import { useToast } from '@/components/ui/toast'
 
 interface PrescriptionShareClientProps {
   prescriptionId: string
@@ -29,6 +30,7 @@ export default function PrescriptionShareClient({
   const [shareUrl, setShareUrl] = useState('')
   const [isShareSupported, setIsShareSupported] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const { toast } = useToast()
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -70,6 +72,7 @@ export default function PrescriptionShareClient({
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
+      toast('Enlace copiado al portapapeles', 'success')
       setTimeout(() => setCopied(false), 2500)
       setShowShareMenu(false)
     } catch {
@@ -81,6 +84,7 @@ export default function PrescriptionShareClient({
       document.execCommand('copy')
       document.body.removeChild(ta)
       setCopied(true)
+      toast('Enlace copiado al portapapeles', 'success')
       setTimeout(() => setCopied(false), 2500)
     }
   }
@@ -226,13 +230,6 @@ export default function PrescriptionShareClient({
         </div>
       </div>
 
-      {/* Toast Notification */}
-      {copied && (
-        <div className="psc-toast no-print">
-          <Check size={14} /> Enlace copiado al portapapeles
-        </div>
-      )}
-
       {/* QR Modal */}
       {showQRModal && (
         <div className="psc-modal-backdrop no-print" onClick={() => setShowQRModal(false)}>
@@ -366,30 +363,6 @@ export default function PrescriptionShareClient({
           height: var(--vp-border-width);
           background: var(--vp-border);
           margin: 6px 0;
-        }
-
-        /* Toast */
-        .psc-toast {
-          position: fixed;
-          bottom: 24px;
-          left: 50%;
-          transform: translateX(-50%);
-          background: var(--vp-ink);
-          color: var(--vp-white);
-          padding: 10px 20px;
-          border-radius: var(--vp-r-pill);
-          font-size: 13px;
-          font-weight: 500;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          z-index: 999;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-          animation: psc-toast-in var(--vp-t-med);
-        }
-        @keyframes psc-toast-in {
-          from { opacity: 0; transform: translate(-50%, 8px); }
-          to   { opacity: 1; transform: translate(-50%, 0); }
         }
 
         /* Modal */

@@ -6,6 +6,7 @@ import { Star, Truck, ShieldCheck, Minus, Plus, ShoppingBag, Zap, Check } from '
 import type { Product } from '@/types'
 import { formatCurrency } from '@/lib/utils/currency'
 import { useStoreCart } from '@/hooks/useStoreCart'
+import { useToast } from '@/components/ui/toast'
 
 interface ProductBuyBoxProps {
   product: Product
@@ -26,6 +27,7 @@ export function ProductBuyBox({
   const [addedToast, setAddedToast] = useState(false)
 
   const { addToCart } = useStoreCart()
+  const { toast } = useToast()
 
   const isPhysicalProduct = product.item_type === 'product' || !product.item_type
   const currentStock = product.stock_quantity ?? 99
@@ -40,6 +42,7 @@ export function ProductBuyBox({
     const success = addToCart(product, quantity)
     if (success) {
       setAddedToast(true)
+      toast('¡Añadido a tu bolsa con éxito!', 'success')
       setTimeout(() => setAddedToast(false), 2500)
     }
   }

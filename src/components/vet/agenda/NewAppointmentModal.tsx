@@ -5,6 +5,7 @@ import { X, Calendar as CalendarIcon, Clock, MapPin, Video, Stethoscope } from '
 import { AppointmentModality, ALLOWED_MODALITIES } from '@/types/appointment-flow'
 
 import { useVetPets } from '@/components/vet/providers/VetDataContext'
+import { VpSelect } from '@/components/shared/VpSelect'
 
 interface NewAppointmentModalProps {
   onClose: () => void
@@ -96,25 +97,20 @@ export default function NewAppointmentModal({ onClose, onSuccess }: NewAppointme
         <form id="nam-form" onSubmit={handleSubmit} className="nam-body">
 
           {/* Patient Selector */}
-          <label className="nam-label">
+          <div className="nam-label">
             <span className="nam-label-text">Paciente *</span>
-            <select
+            <VpSelect
               value={selectedPetId}
-              onChange={e => setSelectedPetId(e.target.value)}
-              className="vp-input"
-              required
+              onChange={setSelectedPetId}
               disabled={fetchingPatients}
-            >
-              <option value="">
-                {fetchingPatients ? 'Cargando pacientes...' : 'Selecciona un paciente'}
-              </option>
-              {patients.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name} {p.profiles?.full_name ? `(Tutor: ${p.profiles.full_name})` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+              searchable={patients.length > 6}
+              placeholder={fetchingPatients ? 'Cargando pacientes...' : 'Selecciona un paciente'}
+              options={patients.map((p) => ({
+                value: p.id,
+                label: `${p.name}${p.profiles?.full_name ? ` (Tutor: ${p.profiles.full_name})` : ''}`,
+              }))}
+            />
+          </div>
 
           {/* Date + Time row */}
           <div className="nam-field-row">

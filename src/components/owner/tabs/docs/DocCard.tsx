@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import type { PetFile } from '@/types'
+import { formatDate } from '@/lib/utils/date'
 
 export interface DocCardProps {
   doc: PetFile
@@ -23,7 +24,7 @@ export function DocCard({ doc, addToast }: DocCardProps) {
 
   const getCategoryIconAndTheme = () => {
     if (doc.category === 'passport') {
-      return { icon: <BookOpen size={20} strokeWidth={2} />, color: '#3ba99c', bg: '#FFF0F0' }
+      return { icon: <BookOpen size={20} strokeWidth={2} />, color: 'var(--vp-brand)', bg: 'var(--vp-brand-soft)' }
     }
     if (doc.category?.startsWith('insurance')) {
       return { icon: <ShieldCheck size={20} strokeWidth={2} />, color: '#0d9488', bg: '#f0fdfa' }
@@ -82,7 +83,7 @@ export function DocCard({ doc, addToast }: DocCardProps) {
         </p>
         <p className="text-[11px] text-slate-400 font-semibold m-0 flex items-center gap-1">
           <Calendar size={11} />
-          {new Date(doc.created_at).toLocaleDateString('es-ES')}
+          {formatDate(doc.created_at, 'short')}
         </p>
       </div>
       <div className="flex items-center gap-3 self-center shrink-0">
