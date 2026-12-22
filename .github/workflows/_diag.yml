@@ -1,10 +1,10 @@
-name: Diag
+name: FullTestCi
 on:
   push:
     branches:
       - fix/ci-ocr-test
 jobs:
-  d:
+  t:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,4 +16,4 @@ jobs:
           node-version: '24'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm vitest run src/services/ai/__tests__/_diag.test.ts
+      - run: pnpm run test:ci
