@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: 'Aplicar las migraciones SQL pendientes en la base de datos de producción (hace pg_dump antes)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -120,6 +125,11 @@ jobs:
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            # Next.js inlinea las NEXT_PUBLIC_* en el bundle del cliente: si la
+            # clave pública de Stripe no llega como build arg, la UI de pago
+            # muestra "Configuración de pasarela pendiente" aunque el secret
+            # esté configurado en el VPS.
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
 
   build-voice-agent:
     name: Build & Push Voice Agent Image
@@ -161,10 +171,84 @@ jobs:
           cache-from: type=gha,scope=voice-agent
           cache-to: type=gha,mode=max,scope=voice-agent
 
+  migrate:
+    name: Apply Migrations (opt-in)
+    runs-on: ubuntu-latest
+    needs: ci
+    # Sólo con dispatch manual y activación explícita: tocar el esquema de
+    # producción nunca debe ser un efecto colateral de un push a main.
+    if: github.event_name == 'workflow_dispatch' && inputs.apply_migrations == true
+    environment: production
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Instalar cliente psql
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: Backup de la base de datos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "❌ Falta SUPABASE_DB_URL (o DATABASE_URL). No se toca el esquema sin copia de seguridad previa."
+            exit 1
+          fi
+          mkdir -p backup
+          pg_dump "$SUPABASE_DB_URL" --format=custom --file="backup/prod-$(date +%Y%m%d-%H%M%S).dump"
+          ls -lh backup/
+
+      - name: Publicar el backup como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-db-backup-${{ github.sha }}
+          path: backup/
+          retention-days: 14
+
+      - name: Aplicar migraciones pendientes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          # La tabla de control de migraciones de Supabase dice qué versiones
+          # ya están aplicadas. Si no existe, no se sabe qué falta: es mejor
+          # fallar que re-aplicar el historial entero (las migraciones añaden
+          # CONSTRAINTs y no son idempotentes).
+          if ! psql "$SUPABASE_DB_URL" -t -A -c "SELECT 1 FROM supabase_migrations.schema_migrations LIMIT 1" >/dev/null 2>&1; then
+            echo "❌ No existe supabase_migrations.schema_migrations en esta base de datos."
+            echo "   Opciones: (a) aplicar el histórico con 'supabase db push',"
+            echo "   (b) aplicar a mano sólo los .sql nuevos con psql."
+            exit 1
+          fi
+          APPLIED=$(psql "$SUPABASE_DB_URL" -t -A -c "SELECT version FROM supabase_migrations.schema_migrations")
+          for f in supabase/migrations/*.sql; do
+            version=$(basename "$f" | cut -d_ -f1)
+            if printf '%s\n' "$APPLIED" | grep -qx "$version"; then
+              echo "⏭  ya aplicada: $(basename "$f")"
+              continue
+            fi
+            echo "▶ aplicando $(basename "$f")"
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f "$f"
+            psql "$SUPABASE_DB_URL" -c "INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES ('$version', '$(basename "$f")', ARRAY[]::text[]) ON CONFLICT (version) DO NOTHING" \
+              || echo "⚠️  Migración aplicada pero no se pudo registrar en el control (revisar la tabla a mano)"
+          done
+          echo "✅ Migraciones aplicadas"
+
   deploy:
     name: Deploy al VPS
     runs-on: ubuntu-latest
-    needs: [build-app, build-voice-agent]
+    needs: [build-app, build-voice-agent, migrate]
+    # `always()` porque el job de migraciones se omite por defecto; sin esto un
+    # need saltado dejaría el deploy sin ejecutar.
+    if: >-
+      always()
+      && needs.build-app.result == 'success'
+      && needs.build-voice-agent.result == 'success'
+      && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped')
     environment: production
 
     steps:
@@ -223,6 +307,29 @@ jobs:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY || vars.MINIMAX_API_KEY }}
           CRON_SECRET: ${{ secrets.CRON_SECRET || vars.CRON_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || vars.GEMINI_API_KEY }}
+          # --- Facturación (Stripe) -------------------------------------------
+          # El secret del servidor lo consume la app en runtime (src/lib/stripe.ts).
+          # La clave pública además debe viajar como build arg: Next.js inlinea
+          # las NEXT_PUBLIC_* en el bundle del cliente (ver job build-app).
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY || vars.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET || vars.STRIPE_WEBHOOK_SECRET }}
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_CURRENCY: ${{ vars.STRIPE_CURRENCY || secrets.STRIPE_CURRENCY }}
+          NEXT_PUBLIC_PLATFORM_CURRENCY: ${{ vars.NEXT_PUBLIC_PLATFORM_CURRENCY || secrets.NEXT_PUBLIC_PLATFORM_CURRENCY }}
+          # --- Identidad, correo y cifrado ------------------------------------
+          EMAIL_FROM: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM }}
+          SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL || secrets.SUPPORT_EMAIL }}
+          OTP_SECRET: ${{ secrets.OTP_SECRET || vars.OTP_SECRET }}
+          # Sin esta variable la app aborta en producción (src/lib/security/url-crypto.ts).
+          URL_ENCRYPTION_SECRET: ${{ secrets.URL_ENCRYPTION_SECRET || vars.URL_ENCRYPTION_SECRET }}
+          NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || secrets.NEXT_PUBLIC_APP_URL }}
+          NEXT_PUBLIC_BASE_DOMAIN: ${{ vars.NEXT_PUBLIC_BASE_DOMAIN || secrets.NEXT_PUBLIC_BASE_DOMAIN }}
+          # --- Imagen a desplegar ----------------------------------------------
+          # Tag inmutable por commit (el build lo publica como sha-<sha completo>):
+          # permite rollback sin reconstruir, en lugar de depender de :latest.
+          IMAGE_TAG: ${{ github.sha }}
+          # --- Base de datos (job de migraciones, opt-in) ----------------------
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.DATABASE_URL }}
         with:
           host: ${{ secrets.VPS_HOST || vars.VPS_HOST }}
           username: ${{ secrets.VPS_USER || vars.VPS_USER }}
@@ -230,7 +337,7 @@ jobs:
           port: ${{ secrets.VPS_PORT || vars.VPS_PORT || 22 }}
           timeout: 60s
           command_timeout: 30m
-          envs: REGISTRY,IMAGE_NAME,GITHUB_TOKEN,ACTOR,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,RESEND_API_KEY,DEEPGRAM_API_KEY,JITSI_APP_ID,JITSI_KEY_ID,JITSI_PRIVATE_KEY_BASE64,JITSI_SELF_HOSTED_URL,JITSI_SELF_HOSTED_APP_ID,JITSI_SELF_HOSTED_SECRET,JVB_TCP_HARVESTER_DISABLED,JVB_TCP_PORT,VOICE_STACK_ENABLED,LIVEKIT_API_KEY,LIVEKIT_API_SECRET,VOICE_INTERNAL_SECRET,VOICE_WORKER_OPENAI_API_KEY,VOICE_TTS_PROVIDER,INWORLD_API_KEY,INWORLD_VOICE_ID,VOICE_PUBLIC_URL,VOICE_SCHEDULING_MODE,VOICE_ASSISTANT_ENABLED,VPS_HOST,TURN_SECRET,MINIMAX_API_KEY,CRON_SECRET,GEMINI_API_KEY
+          envs: REGISTRY,IMAGE_NAME,GITHUB_TOKEN,ACTOR,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,RESEND_API_KEY,DEEPGRAM_API_KEY,JITSI_APP_ID,JITSI_KEY_ID,JITSI_PRIVATE_KEY_BASE64,JITSI_SELF_HOSTED_URL,JITSI_SELF_HOSTED_APP_ID,JITSI_SELF_HOSTED_SECRET,JVB_TCP_HARVESTER_DISABLED,JVB_TCP_PORT,VOICE_STACK_ENABLED,LIVEKIT_API_KEY,LIVEKIT_API_SECRET,VOICE_INTERNAL_SECRET,VOICE_WORKER_OPENAI_API_KEY,VOICE_TTS_PROVIDER,INWORLD_API_KEY,INWORLD_VOICE_ID,VOICE_PUBLIC_URL,VOICE_SCHEDULING_MODE,VOICE_ASSISTANT_ENABLED,VPS_HOST,TURN_SECRET,MINIMAX_API_KEY,CRON_SECRET,GEMINI_API_KEY,STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET,NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,STRIPE_CURRENCY,NEXT_PUBLIC_PLATFORM_CURRENCY,EMAIL_FROM,SUPPORT_EMAIL,OTP_SECRET,URL_ENCRYPTION_SECRET,NEXT_PUBLIC_APP_URL,NEXT_PUBLIC_BASE_DOMAIN,IMAGE_TAG
           script: |
             set -e
 
@@ -269,7 +376,22 @@ jobs:
               "MINIMAX_API_KEY=${MINIMAX_API_KEY}" \
               "CRON_SECRET=${CRON_SECRET}" \
               "GEMINI_API_KEY=${GEMINI_API_KEY}" \
+              "STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}" \
+              "STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}" \
+              "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}" \
+              "STRIPE_CURRENCY=${STRIPE_CURRENCY}" \
+              "NEXT_PUBLIC_PLATFORM_CURRENCY=${NEXT_PUBLIC_PLATFORM_CURRENCY}" \
+              "EMAIL_FROM=${EMAIL_FROM}" \
+              "SUPPORT_EMAIL=${SUPPORT_EMAIL}" \
+              "OTP_SECRET=${OTP_SECRET}" \
+              "URL_ENCRYPTION_SECRET=${URL_ENCRYPTION_SECRET}" \
+              "NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL}" \
+              "NEXT_PUBLIC_BASE_DOMAIN=${NEXT_PUBLIC_BASE_DOMAIN}" \
+              "IMAGE_TAG=${IMAGE_TAG}" \
               > .env.tmp
+            # El fichero temporal contiene los secrets en claro: permisos
+            # cerrados de entrada, y se borra al fusionar.
+            chmod 600 .env.tmp
 
             if [ "$VOICE_STACK_ENABLED" = "true" ]; then
             echo "🎙️ Escribiendo variables del stack de voz..."
@@ -296,8 +418,29 @@ jobs:
             fi
             fi
 
-            # mv atómico: si algo falló arriba, .env.tmp no existe y .env no se toca
-            mv .env.tmp .env
+            # Fusión, no sobrescritura. Antes este `mv .env.tmp .env` borraba del
+            # VPS cualquier variable que el workflow no gestiona (Stripe, correo,
+            # OTP, cifrado de URLs...). Ahora: las claves gestionadas por el
+            # workflow se sobrescriben y el resto se conserva intacto.
+            if [ -f .env ]; then
+              cp .env .env.bak
+            else
+              : > .env.bak
+            fi
+            for key in $(cut -d= -f1 .env.tmp); do
+              set +e
+              grep -v "^${key}=" .env.bak > .env.filtered
+              rc=$?
+              set -e
+              if [ "$rc" -gt 1 ]; then
+                echo "❌ Error al filtrar la clave '${key}' del .env existente" >&2
+                exit 1
+              fi
+              mv .env.filtered .env.bak
+            done
+            cat .env.bak .env.tmp > .env.new
+            mv .env.new .env
+            rm -f .env.bak .env.filtered .env.tmp
             chmod 600 .env
 
             if [ "$VOICE_STACK_ENABLED" = "true" ]; then
@@ -326,16 +469,29 @@ jobs:
               > livekit.yaml
             fi
 
+            # La red del compose generado está declarada como external: true, así
+            # que si no existe, `docker compose up` falla. Se crea si falta.
+            echo "🔗 Asegurando la red compartida vetplatform_network..."
+            if ! docker network inspect vetplatform_network >/dev/null 2>&1; then
+              docker network create vetplatform_network
+            fi
+
             # Crear docker-compose.yml de producción dinámicamente en el servidor
             echo "📄 Creando docker-compose.yml de producción..."
             cat << 'EOF' > docker-compose.yml
             services:
               web:
-                image: ${REGISTRY}/${IMAGE_NAME}:latest
+                image: ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG:-latest}
                 container_name: vetplatform-app
                 restart: always
                 ports:
                   - "127.0.0.1:3000:3000"
+                # El .env del VPS se pasa entero al contenedor: el compose
+                # generado no puede enumerar todas las variables que la app
+                # necesita. Las de la lista `environment` de abajo tienen
+                # prioridad sobre env_file.
+                env_file:
+                  - .env
                 environment:
                   - PORT=3000
                   - HOSTNAME=0.0.0.0
@@ -376,6 +532,35 @@ jobs:
                   - MINIMAX_API_KEY=${MINIMAX_API_KEY:-}
                   - CRON_SECRET=${CRON_SECRET:-}
                   - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+                  # Facturación: el secret del servidor lo usa src/lib/stripe.ts.
+                  # La clave pública además viaja como build arg (Next la inlinea).
+                  - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+                  - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+                  - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+                  - STRIPE_CURRENCY=${STRIPE_CURRENCY:-}
+                  - NEXT_PUBLIC_PLATFORM_CURRENCY=${NEXT_PUBLIC_PLATFORM_CURRENCY:-}
+                  # Identidad, correo y cifrado de URLs.
+                  - EMAIL_FROM=${EMAIL_FROM:-}
+                  - SUPPORT_EMAIL=${SUPPORT_EMAIL:-}
+                  - OTP_SECRET=${OTP_SECRET:-}
+                  # Sin esta variable la app aborta en producción (url-crypto.ts).
+                  - URL_ENCRYPTION_SECRET=${URL_ENCRYPTION_SECRET:-}
+                  - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-}
+                  - NEXT_PUBLIC_BASE_DOMAIN=${NEXT_PUBLIC_BASE_DOMAIN:-}
+                networks:
+                  - vetplatform_network
+
+              redis:
+                image: redis:7-alpine
+                container_name: vetplatform-redis
+                restart: always
+                volumes:
+                  - redis_data:/data
+                healthcheck:
+                  test: ["CMD", "redis-cli", "ping"]
+                  interval: 10s
+                  timeout: 3s
+                  retries: 5
                 networks:
                   - vetplatform_network
             EOF
@@ -453,7 +638,7 @@ jobs:
                   - no-new-privileges:true
 
               voice-worker:
-                image: ${REGISTRY}/${IMAGE_NAME}-voice-agent:latest
+                image: ${REGISTRY}/${IMAGE_NAME}-voice-agent:${IMAGE_TAG:-latest}
                 container_name: vetplatform-voice-worker
                 restart: unless-stopped
                 depends_on:
@@ -503,6 +688,9 @@ jobs:
             networks:
               vetplatform_network:
                 external: true
+
+            volumes:
+              redis_data:
             EOF
 
             if [ "$VOICE_STACK_ENABLED" = "true" ]; then
@@ -513,7 +701,10 @@ jobs:
             fi
 
             echo "⬇️ Descargando la imagen más reciente..."
+            # La imagen va fijada al tag sha-<commit>: :latest puede avanzar
+            # entre el pull y el up, y sin un tag inmutable no hay rollback.
             docker compose pull web
+            docker compose pull redis
 
             if [ -n "$TURN_SECRET" ]; then
               echo "📡 Configurando servidor Coturn TURN/STUN..."
@@ -539,6 +730,7 @@ jobs:
             fi
 
             echo "♻️ Levantando la app principal..."
+            docker compose up -d redis
             docker compose up -d web
 
             if [ "$VOICE_STACK_ENABLED" = "true" ]; then
@@ -547,7 +739,62 @@ jobs:
               docker compose up -d voice-redis livekit voice-worker || echo "⚠️ Fallo al levantar el stack de voz — la app principal no se ve afectada"
             fi
 
-            echo "🧹 Limpiando imágenes antiguas..."
+            # Verificación post-despliegue. Sin esto el workflow imprimía
+            # "Deploy completado con éxito" aunque el container quedara en
+            # crash-loop: el run salía verde con la app caída.
+            echo "🩺 Verificando que la app responde..."
+            APP_OK=0
+            ATTEMPT=1
+            while [ "$ATTEMPT" -le 30 ]; do
+              RUNNING=$(docker inspect -f '{{.State.Running}}' vetplatform-app 2>/dev/null || echo false)
+              if [ "$RUNNING" = "true" ]; then
+                if command -v curl >/dev/null 2>&1; then
+                  CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:3000/" 2>/dev/null || echo "000")
+                elif command -v wget >/dev/null 2>&1; then
+                  if wget -q -O /dev/null --tries=1 --timeout=5 "http://127.0.0.1:3000/" >/dev/null 2>&1; then
+                    CODE="200"
+                  else
+                    CODE="000"
+                  fi
+                else
+                  CODE="no-tool"
+                fi
+                case "$CODE" in
+                  000|5??)
+                    ;;
+                  no-tool)
+                    echo "⚠️  Sin curl ni wget en el VPS: no se puede verificar la app"
+                    APP_OK=1
+                    ;;
+                  *)
+                    echo "✅ La app responde con HTTP $CODE"
+                    APP_OK=1
+                    ;;
+                esac
+                if [ "$APP_OK" -eq 1 ]; then
+                  break
+                fi
+              fi
+              ATTEMPT=$((ATTEMPT + 1))
+              sleep 4
+            done
+
+            if [ "$APP_OK" -ne 1 ]; then
+              echo "❌ La app no responde tras el despliegue."
+              echo "--- Estado de los contenedores ---"
+              docker compose ps || true
+              echo "--- Últimos logs de web ---"
+              docker compose logs --tail=80 web || true
+              echo "↩️  Rollback manual:"
+              echo "    cd /var/www/vetplatform"
+              echo "    sed -i 's|:\${IMAGE_TAG:-latest}|:sha-<SHA_ANTERIOR>|' docker-compose.yml"
+              echo "    docker compose up -d web"
+              exit 1
+            fi
+
+            echo "🧹 Limpiando imágenes sin etiqueta..."
+            # Solo quita imágenes colgantes: las etiquetadas por SHA se quedan,
+            # que es lo que permite volver atrás sin reconstruir.
             docker image prune -f
 
             # Descontinuar y apagar stack local de Jitsi en favor de WebRTC nativo (Coturn)
