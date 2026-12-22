@@ -1,6 +1,8 @@
 name: Diag
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - fix/ci-ocr-test
 jobs:
   d:
     runs-on: ubuntu-latest
